@@ -2,3 +2,8 @@ CLAUDE.local.md
 .claude/settings.local.json
 .env
 docs/prueba*.md
+node_modules/
+dist/
+.angular/
+target
+los commi
