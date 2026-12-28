@@ -24,12 +24,12 @@ stateDiagram-v2
     EXPIRED --> ON_HOLD: pago tardío
     SETTLED --> ON_HOLD: reorg después de acreditar
  
-    classDef neutro fill:#e5e7eb,stroke:#374151,color:#111827
+    classDef neutro fill:#e5e7eb,stroke:#374151,color:#374151
     classDef espera fill:#e9e6f6,stroke:#3d0f72,color:#3d0f72
     classDef progreso fill:#dbeafe,stroke:#1e40af,color:#1e40af
-    classDef exito fill:#dcfce7,stroke:#15803d,color:#14532d
-    classDef alerta fill:#fef3c7,stroke:#b45309,color:#78350f
-    classDef error fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+    classDef exito fill:#dcfce7,stroke:#15803d,color:#166534
+    classDef alerta fill:#fef3c7,stroke:#b45309,color:#92400e
+    classDef error fill:#fee2e2,stroke:#b91c1c,color:#991b1b
     class CREATED,EXPIRED neutro
     class AWAITING_PAYMENT espera
     class DETECTED,CONFIRMED progreso

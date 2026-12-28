@@ -66,11 +66,12 @@ docker-compose.yml           PostgreSQL only
 | Java | 21 | Project stack; Maven comes from the wrapper (`mvnw`) |
 | PostgreSQL | 18 | Includes `uuidv7()` |
 
-### Dependencies that need approval
+### Added dependencies (approved)
 
 | Dependency | Use | Without it |
 |---|---|---|
 | `ng-openapi-gen` | Generates TypeScript types and services from the contract | OpenAPI Generator, which also needs Java |
+| `@fontsource/poppins` | Serves the interface font of `docs/design-system.md` from the application | Loading it from an external server |
 | `spring-boot-starter-opentelemetry` | Reads `traceparent` and puts the trace id in logs | Hand-written parsing and logging context |
 
 Spring Security is already approved. `axe-core` and `jsdom` support the approved test stack.
@@ -285,7 +286,8 @@ this.submit$.pipe(
 | `confirmation-progress` | `current`, `required` | Adapted message when `required` is 1 |
 
 A `Record<PayinStatus, StatusPresentation>` makes the compiler fail when a state has no
-representation. Colors live in `tokens.css`, taken from `docs/diagramas.md`.
+representation. Colors live in `tokens.css`, taken from `docs/design-system.md`; labels, icons and
+messages come from `docs/diagramas.md`.
 
 ### Pages
 
