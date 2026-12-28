@@ -1,0 +1,1196 @@
+# Tasks — Minimal Pay-in Flow (`flujo-minimo-payin`)
+
+**Status:** Approved (2026-12-28)
+**Date:** 2026-12-28
+**Requirements:** ./requirements.md
+**Design:** ./design.md
+
+## Purpose
+
+This document breaks the approved design into an ordered list of implementation tasks and doubles as
+the execution log. Each task traces back to the design and requirements, and records the decisions
+made while implementing it, so this file becomes the durable record of *why* the code ended up the
+way it did, not just *what* was built.
+
+The order aims for a working path as early as possible:
+
+- **Checkpoint A (after T11):** an order goes from creation to `SETTLED` through the API and script.
+- **Checkpoint B (after T19):** the merchant creates an order in the browser and copies its link.
+- **Checkpoint C (after T24b):** the payer follows that order to `SETTLED` in the browser.
+- **T25–T27 and T29:** announcements, log privacy, error recording and the e2e setup.
+
+## Preconditions
+
+Not tasks. The developer completes them before T1; versions come from `design.md`.
+
+- [ ] Working copy moved out of OneDrive, because of `node_modules` and build output.
+- [ ] Node.js 24.15 or later in the 24.x line (the machine had 24.13.1 on 2026-12-28).
+- [ ] JDK 21 installed, with `java -version` working in a new terminal (no Java was found on
+      2026-12-28). Maven is not needed; the wrapper provides it.
+- [x] Docker running, for PostgreSQL and Testcontainers (confirmed on 2026-12-28).
+
+## How to use this document
+
+- Work **one task at a time, top to bottom**. Don't start a task until its dependencies are `Done`.
+- Follow **TDD**: write the failing test, implement until it passes, then verify.
+- Test names start with the criterion they verify, for example
+  `[3.2] rejects more decimals than allowed`.
+- **Verify** always means `npm run typecheck` && `npm test` from the root, plus the checks listed in
+  the task. Frontend tasks also run `npm run lint`.
+- As you execute a task, append to its **Decision log** every non-obvious choice, discovery or
+  deviation from the design.
+- If the code and the spec disagree, stop. Either the code is fixed or the user approves a change to
+  the spec; the spec is never adjusted silently.
+- **To close a task:**
+  1. Run the `task-verifier` subagent with this folder and the task ID. Continue only on PASS.
+  2. Fill in the Outcome and mark the task `[x]` here and in the overview.
+  3. Add an entry to `docs/bitacora.md`: what the agent generated, what was corrected, how it was
+     validated.
+  4. Propose one commit with the message in the task's **Close** step. **The user makes every
+     commit.** Agents never commit or push, and messages carry no AI attribution.
+- No task writes specs under `e2e/`. After all tasks are `Done`, `/verify-implementation` runs the
+  e2e loop, where `generate-tests` writes them.
+
+## Status legend
+
+| Marker | Meaning |
+|--------|---------|
+| `[ ]`  | Pending — not started |
+| `[~]`  | In progress |
+| `[x]`  | Done — tests pass, verified |
+| `[!]`  | Blocked — see Decision log |
+
+## Task overview
+
+- [ ] **T1** — BFF workspace, database schema and root commands
+- [ ] **T2** — Angular workspace and quality commands
+- [ ] **T2b** — Storybook setup
+- [ ] **T3** — OpenAPI contract and generated client
+- [ ] **T4** — `Payin` state transitions
+- [ ] **T5** — Asset catalog and creation validation
+- [ ] **T6** — Create each order exactly once
+- [ ] **T7** — Merchant session, XSRF and error format
+- [ ] **T8** — Catalog and order creation endpoints
+- [ ] **T9** — Payment view endpoint
+- [ ] **T10** — Simulator endpoint and persisted transitions
+- [ ] **T11** — Simulator script
+- [ ] **T12** — HTTP interceptors and error messages
+- [ ] **T13** — `toMinorUnits`
+- [ ] **T14** — Login page, session service and guard
+- [ ] **T15** — Asset and network selection
+- [ ] **T16** — Order form fields and validation
+- [ ] **T17** — `CreatePayinStore`
+- [ ] **T18** — `address-display` and copy action
+- [ ] **T19** — Order submission, result and BFF errors
+- [ ] **T20** — Amount formatting and `amount-display`
+- [ ] **T21** — State tokens and `status-badge`
+- [ ] **T22** — `PaymentStore` polling
+- [ ] **T23** — Payment page: link and payment instructions
+- [ ] **T24a** — `confirmation-progress`
+- [ ] **T24b** — Payment page: confirmations and outcome states
+- [ ] **T25** — State announcements and outdated-data warning
+- [ ] **T26** — Token privacy and trace id in BFF logs
+- [ ] **T27** — Global error handler
+- [ ] **T29** — Playwright setup and run instructions
+
+## Requirements coverage
+
+"e2e loop" marks the part that only a real browser can prove. `/verify-implementation` checks it after
+all tasks are `Done`; the listed tasks implement it.
+
+| Requirement criterion | Task(s) |
+|-----------------------|---------|
+| 1.1  | T7 (API), T14 (page) |
+| 1.2  | T7 |
+| 1.3  | T14 |
+| 1.4  | T7, T12 (401 opens the login page) |
+| 1.5  | T7 |
+| 1.6  | T7 (API), T14 (action) |
+| 1.7  | T14 |
+| 2.1  | T5 |
+| 2.2  | T8 (API), T15 (form) |
+| 2.3  | T15 |
+| 2.4  | T15 |
+| 2.5  | T5 |
+| 2.6  | T15 |
+| 3.1  | T13 |
+| 3.2  | T5 (BFF), T13, T16 (form) |
+| 3.3  | T5 (BFF), T13, T16 (form) |
+| 3.4  | T8 (API), T9 (payment view), T16 (request) |
+| 3.5  | T20 |
+| 3.6  | T20 |
+| 3.7  | T20 |
+| 4.1  | T5 (BFF), T16 (form) |
+| 4.2  | T5 (BFF), T16 (form) |
+| 4.3  | T5 (BFF formats), T16 |
+| 4.4  | T5 (BFF), T16 (form) |
+| 4.5  | T5 (BFF), T16 (form) |
+| 4.6  | T5 |
+| 4.7  | T5 (BFF), T16 (form) |
+| 4.8  | T5 (BFF), T16 (form) |
+| 4.9  | T16 |
+| 4.10 | T5 (BFF), T16 (form) |
+| 4.11 | T5 (BFF), T16 (form) |
+| 5.1  | T6, T8 |
+| 5.2  | T5, T8 |
+| 5.3  | T5, T8, T19 (shown per field) |
+| 5.4  | T8 |
+| 5.5  | T6, T8 |
+| 5.6  | T6, T8 |
+| 5.7  | T6 |
+| 5.8  | T6, T8, T19 (message) |
+| 5.9  | T17, T19 (disabled action) |
+| 5.10 | T17 |
+| 5.11 | T17 |
+| 5.12 | T19 |
+| 5.13 | T8 (API), T19 (page) |
+| 6.1  | T6 |
+| 6.2  | T9 (API), T23 (page) |
+| 6.3  | T9 (API), T22, T23 (message) |
+| 6.4  | T9 (API), T23 (page) |
+| 6.5  | T26 (BFF), T27 (browser) |
+| 6.6  | T9 (BFF header), T23 (page) |
+| 7.1  | T23 |
+| 7.2  | T23 |
+| 7.3  | T23 |
+| 7.4  | T23 |
+| 7.5  | T24a (component), T24b (page) |
+| 7.6  | T24b |
+| 7.7  | T24b |
+| 7.8  | T21, T24b |
+| 7.9  | T9 (explorer URL), T18, T24b |
+| 7.10 | T24b |
+| 7.11 | T21 |
+| 7.12 | T23, T24b |
+| 8.1  | T22 |
+| 8.2  | T22 |
+| 8.3  | T22 |
+| 8.4  | T22 |
+| 8.5  | T22, T25 (warning) |
+| 8.6  | T22, T25 (warning) |
+| 9.1  | T10 |
+| 9.2  | T10 |
+| 9.3  | T4, T10 |
+| 9.4  | T4, T10 |
+| 9.5  | T4, T10 |
+| 9.6  | T4, T10 |
+| 9.7  | T4, T10 |
+| 9.8  | T4, T10 |
+| 9.9  | T4, T10 |
+| 9.10 | T4, T10 |
+| 9.11 | T6 (initial entry), T10 |
+| 9.12 | T10 |
+| 9.13 | T11; e2e loop: the happy path runs the script against the real application |
+| 10.1 | T7 |
+| 10.2 | T12, T19 (shown on the form) |
+| 10.3 | T17, T19 |
+| 10.4 | T12 |
+| 10.5 | T26 |
+| 10.6 | T27 |
+| 10.7 | T26 (BFF), T27 (browser) |
+| 11.1 | T14, T16, T19, T23; e2e loop: keyboard use and visible focus in a real browser |
+| 11.2 | T14, T16, T19, T23, T24b (axe in jsdom), T21 (contrast of state colors); e2e loop: axe on real pages, contrast included |
+| 11.3 | T25 |
+| 11.4 | T25 |
+| 11.5 | T18, T20 |
+| 11.6 | T23, T24b; e2e loop: 320 px viewport |
+| 12.1 | T18, T20, T21, T24a |
+| 12.2 | T2b (setup), T18, T20, T21, T24a |
+| 12.3 | T21 |
+| 12.4 | T24a |
+
+---
+
+## Tasks
+
+### T1 — BFF workspace, database schema and root commands
+
+- **Status:** `[ ]`
+- **Traces to:** no criterion directly; design "Repository layout", "Versions and toolchain",
+  "PostgreSQL schema", and the "Schema" item of the testing strategy
+- **Depends on:** none
+
+**Objective:** The BFF starts against PostgreSQL 18 with its schema applied, and root npm commands
+build and test it on Windows and Unix.
+
+**TDD plan:**
+
+1. **Test (red):** `SchemaIT` (Testcontainers, `postgres:18`) — `schema runs twice without errors`:
+   starts the application context, runs `schema.sql` again, and asserts that the 4 tables exist.
+2. **Implement (green):**
+   - `bff/`: Spring Boot 4.1.4, Java 21, Maven wrapper, and the `domain`, `application` and
+     `infrastructure` packages. Add only the starters the design needs: web, security, JDBC,
+     OpenTelemetry, PostgreSQL driver, and test support with Testcontainers.
+   - `schema.sql` as in the design, with `spring.sql.init.mode=always`.
+   - `management.otlp.metrics.export.enabled=false`, because the OpenTelemetry starter exports
+     metrics by default.
+   - `docker-compose.yml` with PostgreSQL only and a `pg_isready` healthcheck. The PostgreSQL 18 image
+     keeps its data under `/var/lib/postgresql`, so the volume is mounted there and not at
+     `/var/lib/postgresql/data`. Credentials are local development values.
+   - Declare `maven-failsafe-plugin` in the BFF `pom.xml`. `mvnw test` skips `*IT` classes; `mvnw
+     verify` runs both `*Test` and `*IT`.
+   - Root `package.json` with `typecheck` (`mvnw test-compile`) and `test` (`mvnw verify`). A small
+     Node launcher picks `mvnw.cmd` or `mvnw`, so the scripts contain no shell-specific syntax.
+     `.gitattributes` keeps `mvnw` with LF.
+   - Create `docs/bitacora.md`. In `.gitignore`, remove the stray line `los commi` and add
+     `storybook-static/`, `test-results/` and `playwright-report/`.
+3. **Verify:** `npm run typecheck` && `npm test`. Confirm that the Maven output lists `SchemaIT` as
+   run. Manually: `docker compose up -d --wait`, then start the BFF twice against the same database.
+4. **Close:** `chore: scaffold bff workspace with postgres schema`
+
+**Decision log:**
+
+**Outcome:**
+
+### T2 — Angular workspace and quality commands
+
+- **Status:** `[ ]`
+- **Traces to:** no criterion directly; design "Repository layout", "Versions and toolchain",
+  "Architecture" (dev proxy); `docs/design-system.md`
+- **Depends on:** T1
+
+**Objective:** A strict, zoneless Angular application runs behind the dev proxy, and the root commands
+type-check, test and lint it.
+
+**TDD plan:**
+
+1. **Test (red):** `app.spec.ts` — `renders the routed page inside a main landmark without axe
+   violations`: renders `App` with a test route through Angular Testing Library.
+2. **Implement (green):**
+   - `frontend/`: Angular 22.3, TypeScript 6.0.x, standalone, zoneless, `strict` and
+     `strictTemplates`, with the folders in the design.
+   - Vitest with Angular Testing Library and jsdom, plus an `expectNoAxeViolations` test helper on
+     `axe-core`.
+   - Tailwind CSS reading its theme from `src/styles/tokens.css`. Install `@fontsource/poppins`, and
+     add the brand, `text-muted`, typography and shape tokens of `docs/design-system.md`, with a
+     global visible focus style in `brand-600`. State colors arrive in T21.
+   - ESLint with the angular-eslint template accessibility rules.
+   - A proxy from `/api` to `localhost:8080`, `lang="es"` in `index.html`, and
+     `Referrer-Policy: no-referrer` in the dev server headers.
+   - Extend the root `typecheck` (`ngc --noEmit` on the application and spec configurations) and
+     `test`, and add `lint`.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`. Break a template binding on
+   purpose, confirm that `typecheck` fails, and restore it.
+4. **Close:** `chore: scaffold angular workspace with quality commands`
+
+**Decision log:**
+
+**Outcome:**
+
+### T2b — Storybook setup
+
+- **Status:** `[ ]`
+- **Traces to:** 12.2 (setup only; no criterion is proven here); design "Shared components
+  (`shared/ui`)", "Testing strategy" (Storybook)
+- **Depends on:** T2
+
+**Objective:** Storybook builds with the application's tokens and Tailwind styles, so each shared
+component can be documented in the task that creates it.
+
+**TDD plan:**
+
+1. **Test (red):** `npm run build-storybook` fails because the script does not exist.
+2. **Implement (green):**
+   - Storybook 11.1 for Angular with the packages it requires, including
+     `@angular-devkit/build-angular` and `@angular/platform-browser-dynamic` in the Angular version of
+     the workspace. No optional addons.
+   - Builder options: load the global styles, set `experimentalZoneless: true`, and set
+     `compodoc: false`, because it is on by default and needs another dependency.
+   - One `Foundations/Tokens` story that shows the tokens of T2 using Tailwind classes.
+   - Root scripts `storybook` and `build-storybook`. Include story files in `typecheck` and `lint`,
+     and keep them out of the application build.
+   - Convention for later tasks: stories live next to their component as `<name>.stories.ts`, and
+     import only types from `@storybook/angular`, so Vitest can import them.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint` && `npm run build-storybook`. Open
+   Storybook and confirm that the story shows the token colors, font and Tailwind spacing.
+4. **Close:** `chore: set up storybook with design tokens`
+
+**Decision log:**
+
+**Outcome:**
+
+### T3 — OpenAPI contract and generated client
+
+- **Status:** `[ ]`
+- **Traces to:** no criterion proven here; defines the interface for 1.1–1.6, 2.2, 5.1–5.8, 5.13,
+  6.2–6.4, 9.1, 9.12, 10.1; design "API contract", "Data models"
+- **Depends on:** T1, T2
+
+**Objective:** `contracts/openapi.yaml` defines every operation, schema and error code of the feature,
+and the TypeScript client is generated from it.
+
+**TDD plan:**
+
+1. **Test (red):** `OpenApiContractTest` (JUnit, reads the YAML) —
+   `defines every operation with its status codes` against the table in the design; `payment view has
+   exactly the approved fields`; `every property name is snake_case`; `amounts are strings`.
+2. **Implement (green):**
+   - Write `contracts/openapi.yaml` in OpenAPI 3.0, because the design uses `nullable`: the 7
+     operations, `PayinStatus`, `PaymentView`, the creation request and response, the catalog and
+     `Error`.
+   - List the stable codes in an `ErrorCode` enum: `VALIDATION_ERROR`, `UNAUTHENTICATED`,
+     `CSRF_INVALID`, `IDEMPOTENCY_KEY_REUSED`, `DUPLICATE_CLIENT_ORDER_ID`, `PAYIN_NOT_FOUND`,
+     `INVALID_TRANSITION` and `INTERNAL_ERROR`. List the per-field codes in `FieldErrorCode`, reusing
+     the names of `AmountErrorCode` where they apply. `code` stays a `string` in `Error`, as in the
+     design.
+   - Fix the amount codes in `FieldErrorCode`: `REQUIRED` for empty; `NOT_POSITIVE` for zero or
+     negative; `INVALID_FORMAT` for an exponent, a comma, other text, or a decimal point in the
+     minor-unit string sent to the BFF; and `TOO_MANY_DECIMALS`, which only the browser produces.
+     `INVALID_FORMAT` also covers a malformed email.
+   - Add `ng-openapi-gen` and the root script `api:generate`, with output in
+     `frontend/src/app/data-access/api/`. Set `promises: false`, because the stores use Observables,
+     and `ignoreUnusedModels: false`, so the two code enums are generated. Declare no `servers`, so
+     the client uses relative URLs. The output is committed, excluded from lint and never edited by
+     hand.
+3. **Verify:** `npm run api:generate` twice gives identical output; `npm run typecheck` && `npm test`.
+4. **Close:** `feat(contract): define pay-in api and generate client`
+
+**Decision log:**
+
+**Outcome:**
+
+### T4 — `Payin` state transitions
+
+- **Status:** `[ ]`
+- **Traces to:** 9.3–9.10 (domain half); design "Domain (`Payin`)"
+- **Depends on:** T1
+
+**Objective:** The domain applies each event only from its valid state, producing a new `Payin` with
+the next version.
+
+**TDD plan:**
+
+1. **Test (red):** `PayinTest`, plain JUnit without Spring:
+   - `[9.3] address assignment moves CREATED to AWAITING_PAYMENT`
+   - `[9.4] expiration counts from the assignment time`
+   - `[9.5] detection records the transaction and moves to DETECTED`
+   - `[9.6] confirmations are capped at the required number`
+   - `[9.7] reaching the required confirmations moves to CONFIRMED`
+   - `[9.8] settlement moves CONFIRMED to SETTLED`
+   - `[9.9] rejects every other state and event pair`, parameterized over the 8 states and 4 events,
+     asserting that the original is unchanged
+   - `[9.10] each event increases the version by one`, including the confirmation that also changes
+     the state
+2. **Implement (green):** `PayinStatus`, `PayinEvent`, `Amount` over `BigInteger`, `Payin.apply` and
+   `InvalidTransitionException`. No Spring imports.
+3. **Verify:** `npm run typecheck` && `npm test`.
+4. **Close:** `feat(bff): add payin state transitions`
+
+**Decision log:**
+
+**Outcome:**
+
+### T5 — Asset catalog and creation validation
+
+- **Status:** `[ ]`
+- **Traces to:** 2.1, 2.5, 3.2, 3.3, 4.1–4.8, 4.10, 4.11, 5.2, 5.3 (application half; 4.3 only for
+  invalid formats); design "Application (use cases and ports)"
+- **Depends on:** T3, T4
+
+**Objective:** The application layer accepts only valid creation data and reports one stable code per
+invalid field.
+
+**TDD plan:**
+
+1. **Test (red):**
+   - `AssetCatalogTest` — `[2.1] offers USDC and USDT on ETHEREUM and POLYGON`, with 6 decimals each;
+     `[2.5] requires 12 confirmations on ETHEREUM and 5 on POLYGON`.
+   - `CreatePayinCommandTest`, parameterized by field: missing or blank required fields (4.1);
+     omitted optional fields (4.2); malformed payer email (4.3); amounts `""`, `"0"`, `"-5"`, `"+5"`,
+     `"1e6"`, `"1,5"`, `"1.10"` and one longer than the 78 digits of the column (3.2, 3.3);
+     unsupported asset and network pair (2.1); unknown country (4.4); expiration 4, 5, 1440 and 1441
+     (4.5); default of 30 (4.6); HTTP or malformed webhook (4.7); malformed wallet (4.8); document
+     type (4.10); `client_order_id` of 0, 1, 64 and 65 characters or with forbidden ones (4.11).
+   - Amount cases assert the codes of T3: `""` is `REQUIRED`; `"0"` and `"-5"` are `NOT_POSITIVE`;
+     `"+5"`, `"1e6"`, `"1,5"` and `"1.10"` (a decimal point) are `INVALID_FORMAT`.
+   - `[5.3] reports every invalid field at once with its code`.
+2. **Implement (green):** the catalog as BFF configuration behind `ListAssets`, and
+   `CreatePayinCommand` validation with the codes defined in T3. Check the amount against
+   `^[1-9][0-9]*$` before creating the `BigInteger`, which would accept a leading `+`.
+3. **Verify:** `npm run typecheck` && `npm test`.
+4. **Close:** `feat(bff): add asset catalog and creation validation`
+
+**Decision log:**
+
+**Outcome:**
+
+### T6 — Create each order exactly once
+
+- **Status:** `[ ]`
+- **Traces to:** 5.1, 5.5–5.8, 6.1, 9.11 (initial entry); design "Create an order", "Identifiers"
+- **Depends on:** T4, T5
+
+**Objective:** `CreatePayin` stores one order per `Idempotency-Key`, even under simultaneous requests.
+
+**TDD plan:**
+
+1. **Test (red):** `CreatePayinIT` (Testcontainers):
+   - `[5.1] stores the order as CREATED with version 1 and its history entry`
+   - `[5.5] same key and data returns the original order and token`
+   - `[5.6] same key with different data is rejected`
+   - `[5.7] simultaneous requests with one key create one order`: several threads released together,
+     asserting one row and one shared `payin_id`
+   - `[5.8] repeated client_order_id under another key is rejected and frees that key`
+   - `[6.1] tokens have 32 random bytes and differ from every other identifier`
+2. **Implement (green):** the `CreatePayin` use case in one transaction, and the `JdbcClient` adapters
+   for `PayinRepository.insert`, `PayinRepository.findForUpdate` (loads the original order for a
+   repeated request) and `IdempotencyStore` (`INSERT … ON CONFLICT DO NOTHING`). Hash the normalized
+   command. Add `TokenGenerator` on `SecureRandom` and the `PAY-` reference generator.
+3. **Verify:** `npm run typecheck` && `npm test`. Repeat the concurrency test 20 times without a
+   failure.
+4. **Close:** `feat(bff): create orders idempotently`
+
+**Decision log:**
+
+**Outcome:**
+
+### T7 — Merchant session, XSRF and error format
+
+- **Status:** `[ ]`
+- **Traces to:** 1.1 (API half), 1.2, 1.4, 1.5, 1.6, 10.1; design "REST and security adapters"
+- **Depends on:** T3
+
+**Objective:** The BFF opens and closes the demo session, protects its routes, and returns every error
+as `{ code, trace_id }`.
+
+**TDD plan:**
+
+1. **Test (red):** `SessionIT` on a real port, because the session cookie is written by Tomcat. The
+   test copies cookies into requests by hand, because an HTTP client may not return `Secure` cookies
+   over plain HTTP:
+   - `[1.1] login starts a session, and GET /api/session then returns merchant_name`
+   - `[1.1] a login that sends an existing session cookie gets a new session id`
+   - `[1.2] the session cookie is HttpOnly, Secure and SameSite=Lax`
+   - `[1.4] a request without a session gets 401 UNAUTHENTICATED`, for `GET /api/session` and for an
+     `/api` route with no explicit rule; the 401 of `GET /api/session` still delivers the
+     `XSRF-TOKEN` cookie that login needs, and creates no session
+   - `[1.5] a POST without a valid XSRF token gets 403 CSRF_INVALID`, for a missing and a wrong token
+   - `[1.5] after login and after logout, GET /api/session delivers a token that the next POST
+     accepts`
+   - `[1.6] the old cookie is rejected after logout`
+   - `[10.1] 401, 403 and unexpected 500 responses carry code and trace_id`, with a `trace_id` of 32
+     hexadecimal characters; the 500 comes from a test-only controller and its body has no exception
+     text
+2. **Implement (green):**
+   - The Spring Security configuration: `csrf.spa()`, every route authenticated unless listed as
+     public, and no request cache, which would otherwise create a session for anonymous requests.
+   - The session controller. Spring Security does not do this for a custom controller, so login
+     changes the session id and saves the security context explicitly; logout invalidates the session.
+   - The cookie settings, the authentication entry point and the access-denied handler.
+   - A `@RestControllerAdvice` that uses the same error format, with the trace id of the current span.
+3. **Verify:** `npm run typecheck` && `npm test`.
+4. **Close:** `feat(bff): add merchant session, xsrf and error format`
+
+**Decision log:**
+
+**Outcome:**
+
+### T8 — Catalog and order creation endpoints
+
+- **Status:** `[ ]`
+- **Traces to:** 2.2, 3.4, 5.1–5.6, 5.8, 5.13 (API half); design "API contract"
+- **Depends on:** T6, T7
+
+**Objective:** An authenticated merchant can read the catalog and create an order over HTTP.
+
+**TDD plan:**
+
+1. **Test (red):** `PayinApiIT`:
+   - `[2.2] returns decimals and required confirmations per asset and network`
+   - `[5.1] [5.13] returns 201 with payin_id, payment_url and status`
+   - `[5.2] [5.3] returns 400 with one field_errors entry per invalid field`
+   - `[3.4] rejects an amount sent as a JSON number with 400 VALIDATION_ERROR`
+   - `[5.3] malformed JSON gets 400 VALIDATION_ERROR, not 500`
+   - `[5.4] returns 400 VALIDATION_ERROR without an Idempotency-Key`
+   - `[5.5] returns 200 with the same payin_id and payment_url`
+   - `[5.6] returns 409 IDEMPOTENCY_KEY_REUSED`
+   - `[5.8] returns 409 DUPLICATE_CLIENT_ORDER_ID`
+   - response fields match `openapi.yaml`
+2. **Implement (green):** the `GET /api/assets` and `POST /api/payins` controllers with `snake_case`
+   mapping. Jackson must not coerce numbers to strings for `amount`. Extend the error advice of T7
+   with the validation, unreadable body and conflict cases. Build `payment_url` from a configured
+   public base URL whose default is `http://localhost:4200`.
+3. **Verify:** `npm run typecheck` && `npm test`.
+4. **Close:** `feat(bff): expose catalog and order creation`
+
+**Decision log:**
+
+**Outcome:**
+
+### T9 — Payment view endpoint
+
+- **Status:** `[ ]`
+- **Traces to:** 3.4 (payment view), 6.2, 6.3, 6.4, 6.6 (API half), 7.9 (explorer URL); design
+  "Payment view"
+- **Depends on:** T6, T7
+
+**Objective:** Anyone with a valid link token can read the order's public view, and nothing else.
+
+**TDD plan:**
+
+1. **Test (red):** `PaymentViewIT`:
+   - `[6.2] returns the view without a session`
+   - `[3.4] the amount is a JSON string of minor units`, with an amount larger than a `long`
+   - `[6.3] an unknown token gets 404 PAYIN_NOT_FOUND`
+   - `[6.4] the response has exactly the PaymentView fields of openapi.yaml`, for a new order and for
+     one with a transaction inserted by SQL
+   - `[6.4] payer data, payin_id and client_order_id values are absent from the body`
+   - `[6.6] the 200 and 404 responses have Referrer-Policy: no-referrer`
+   - `[7.9] explorer_url points to the explorer of the order's network`
+2. **Implement (green):** `GetPaymentView`, `PayinRepository.findByToken` with its transaction,
+   `PaymentView` built field by field, explorer base URLs in the network configuration, and the public
+   route with its header. The not-found exception does not carry the token in its message.
+3. **Verify:** `npm run typecheck` && `npm test`.
+4. **Close:** `feat(bff): expose public payment view`
+
+**Decision log:**
+
+**Outcome:**
+
+### T10 — Simulator endpoint and persisted transitions
+
+- **Status:** `[ ]`
+- **Traces to:** 9.1–9.12; design "Simulator adapter", "Follow a payment"
+- **Depends on:** T6, T7
+
+**Objective:** In the `dev` profile, one request applies one event to an order and stores the result
+atomically.
+
+**TDD plan:**
+
+1. **Test (red):**
+   - `SimulatorIT` (`dev` profile): `[9.1] [9.12] applies one event without a session or XSRF token`,
+     with response fields that match `openapi.yaml`; `[9.3]–[9.8] walks an order to SETTLED`, reading
+     the stored address, `expires_at`, transaction (with the exact order amount) and confirmations
+     after each step; `[9.10] [9.11] stores the version, and a history entry for each state change`;
+     `[9.9] an invalid event gets 409 INVALID_TRANSITION and changes no row`; an unknown order gets
+     404; an unknown `type`, or a missing or zero `count`, gets 400.
+   - `SimulatorDisabledIT` (no `dev` profile): `[9.2] the simulator route does not exist`, asserting
+     that no handler is registered and not only the response status.
+2. **Implement (green):** `ApplyPayinEvent` with `findForUpdate` (T6) and `save` in one transaction,
+   and the `@Profile("dev")` controller that generates addresses and hashes. The simulator adapter
+   reads the order amount through `PayinRepository` to build `PaymentDetected`. The required
+   confirmations come from the catalog (T5), because the `payins` table does not store them. The XSRF
+   and session exemptions are also registered only in `dev`. A confirmation that does not change the
+   state updates the version and adds no history entry.
+3. **Verify:** `npm run typecheck` && `npm test`.
+4. **Close:** `feat(bff): add step-by-step payment simulator`
+
+**Decision log:**
+
+**Outcome:**
+
+### T11 — Simulator script
+
+- **Status:** `[ ]`
+- **Traces to:** 9.13; design "Simulator script"
+- **Depends on:** T8, T9 (both for Checkpoint A), T10
+
+**Objective:** One command walks an existing order through every step up to `SETTLED`.
+
+**TDD plan:**
+
+1. **Test (red):** `scripts/simulate-payin.test.mjs` with `node --test` and a stub HTTP server:
+   `[9.13] sends every event in order and adds confirmations one at a time until CONFIRMED`; `prints
+   the error code and exits with a non-zero status`; `fails with usage help without a payin_id`.
+2. **Implement (green):** `scripts/simulate-payin.mjs` without dependencies, with `--delay` (default
+   4000) and a configurable base URL. Add the script tests to the root `npm test`.
+3. **Verify:** `npm run typecheck` && `npm test`. **Checkpoint A**, manually: start PostgreSQL and the
+   BFF in `dev`, create an order with an HTTP client, run the script and read `SETTLED` from the
+   payment view. The e2e loop later runs the script against the full application.
+4. **Close:** `feat: add script to simulate a full payment`
+
+**Decision log:**
+
+**Outcome:**
+
+### T12 — HTTP interceptors and error messages
+
+- **Status:** `[ ]`
+- **Traces to:** 1.4 (browser half), 10.2, 10.4; design "HTTP interceptor and error handler"
+- **Depends on:** T3
+
+**Objective:** Every browser request carries a `traceparent`, and every failure becomes an `ApiError`
+with a clear Spanish message.
+
+**TDD plan:**
+
+1. **Test (red):**
+   - `trace.interceptor.spec.ts` — `[10.4] adds a valid traceparent, different for each request`.
+   - `error.interceptor.spec.ts` — `maps the BFF error to ApiError`, with its code, trace id and field
+     errors; `maps a network failure, and an error response without the BFF format, to a generic code
+     with the trace id that was sent`; `[1.4] a 401 opens the login page`.
+   - `error-messages.spec.ts` — `[10.2] every contract error code, field codes included, has a Spanish
+     message`, iterating over the generated code arrays; `unknown codes use the generic message`.
+2. **Implement (green):** the two functional interceptors, `ApiError` (extends `Error`, and its message
+   never contains the URL), one map from codes to messages with the texts of the design, and
+   `provideHttpClient`. The map is a `Record` over the generated code types, so a missing message
+   fails `typecheck`, and it keeps the runtime fallback for unknown codes.
+   `traceInterceptor` goes before `errorInterceptor`, so the second one can read the `traceparent`
+   that was sent. The client uses relative URLs, so Angular's built-in XSRF support
+   applies.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`.
+4. **Close:** `feat(web): add tracing and error interceptors`
+
+**Decision log:**
+
+**Outcome:**
+
+### T13 — `toMinorUnits`
+
+- **Status:** `[ ]`
+- **Traces to:** 3.1, 3.2, 3.3; design "Money (`shared/money`)"
+- **Depends on:** T2
+
+**Objective:** The browser converts a typed amount to minor units exactly, or rejects it.
+
+**TDD plan:**
+
+1. **Test (red):** `to-minor-units.spec.ts`: `[3.1] converts exactly with 6, 7 and 18 decimals` and
+   `[3.2] rejects more decimals than allowed`, using the table in `docs/CONTEXTO.md`, with
+   `"1.1000000"` at 6 decimals rejected as 3.2 decides; `[3.3] rejects empty, zero, negative,
+   exponential and comma amounts`, asserting the codes of T3: empty is `REQUIRED`; zero or negative
+   is `NOT_POSITIVE`; exponent, comma or other text is `INVALID_FORMAT`; too many decimals is
+   `TOO_MANY_DECIMALS`; an 18-decimal amount beyond
+   `Number.MAX_SAFE_INTEGER`.
+2. **Implement (green):** `AmountError` and `toMinorUnits` on strings and `bigint` only.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`. Confirm that `shared/money` has no
+   `Number(`, `parseFloat` or `parseInt`.
+4. **Close:** `feat(web): convert amounts to minor units exactly`
+
+**Decision log:**
+
+**Outcome:**
+
+### T14 — Login page, session service and guard
+
+- **Status:** `[ ]`
+- **Traces to:** 1.1, 1.3, 1.6 (browser half), 1.7, 11.1, 11.2; design "Frontend services", "Pages";
+  `docs/design-system.md`
+- **Depends on:** T7, T12
+
+**Objective:** The merchant enters and leaves the console from the browser, and visitors without a
+session land on the login page.
+
+**TDD plan:**
+
+1. **Test (red):**
+   - `session.service.spec.ts` — `[1.1] login reads the session first to get the XSRF cookie, and
+     continues when that read returns 401`; `[1.1] login reads the session again, which loads the
+     merchant and guarantees a valid XSRF cookie`; `[1.6] logout calls the BFF and clears the merchant`;
+     `[1.7] login and logout write nothing to localStorage`.
+   - `session.guard.spec.ts` — `[1.3] redirects to /login without a session`; `after a reload, restores
+     the merchant from the BFF and lets them in`.
+   - `login.page.spec.ts` — `[1.1] "Entrar como comercio demo" opens /payins/new`; `a failed login shows
+     its translated message and can be retried`; `[11.1] works with the keyboard`; `[11.2] has no axe
+     violations`.
+   - `create-payin.page.spec.ts` — `[1.6] the logout action returns to /login`.
+2. **Implement (green):** `SessionService`, the guard, `LoginPage`, the lazy routes `/login` and
+   `/payins/new` (a page with its heading and the logout action), and a redirect from `/` to
+   `/payins/new`. Every login reads the session before and after its POST. Create the shared button
+   style of `docs/design-system.md` (pill, solid `brand-900`, hover `brand-800`), which later pages
+   reuse.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`. Manually, against the BFF, in
+   Chrome: log in, reload, log out, and log in again without reloading.
+4. **Close:** `feat(web): add demo login and session guard`
+
+**Decision log:**
+
+**Outcome:**
+
+### T15 — Asset and network selection
+
+- **Status:** `[ ]`
+- **Traces to:** 2.2, 2.3, 2.4, 2.6; design "Frontend services", "Pages";
+  `docs/design-system.md`
+- **Depends on:** T14
+
+**Objective:** The order form offers only the combinations that the BFF reports.
+
+**TDD plan:**
+
+1. **Test (red):** `create-payin-form.spec.ts` with a stubbed catalog that differs from the real one:
+   `[2.2] options come from the BFF`; `[2.3] shows only the networks of the selected asset`; `[2.4]
+   clears a network the new asset does not support`; `[2.4] keeps one it does support`; `[2.6] on
+   failure shows an error with retry and disables submit`; `[2.6] a successful retry enables the
+   form`.
+2. **Implement (green):** a catalog service that exposes signals, and `CreatePayinForm`, a component
+   rendered by `CreatePayinPage` that holds the reactive form with the asset and network controls. The
+   page keeps the store and the result (T19). Create the shared field style of
+   `docs/design-system.md`, which later forms reuse.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`.
+4. **Close:** `feat(web): select asset and network from catalog`
+
+**Decision log:**
+
+**Outcome:**
+
+### T16 — Order form fields and validation
+
+- **Status:** `[ ]`
+- **Traces to:** 3.2, 3.3, 3.4, 4.1–4.5, 4.7–4.11, 11.1, 11.2; design "Pages", "Creation request";
+  `docs/design-system.md`
+- **Depends on:** T13, T15
+
+**Objective:** The form guides the merchant to a valid request and explains each error next to its
+field.
+
+**TDD plan:**
+
+1. **Test (red):** extend `create-payin-form.spec.ts`:
+   - `[3.4] a valid form emits one request, with the amount as a string of minor units`
+   - `[4.1] [4.3] each required field shows its message and no request is emitted`
+   - `[4.2] optional fields can be empty`, and are omitted from the emitted request
+   - invalid values for 3.2, 3.3, 4.4, 4.5, 4.7, 4.8, 4.11 and the email format (4.3), parameterized,
+     each showing its message and emitting nothing
+   - `[4.10] offers the 4 document types`
+   - `[3.2] the decimal limit follows the selected asset and network`, checking the amount again when
+     the selection changes
+   - `[4.3] messages are linked through aria-describedby`
+   - `[4.9] focus moves to the first invalid field`
+   - `[11.1] the form can be completed and submitted with the keyboard`
+   - `[11.2] has no axe violations with and without errors`
+2. **Implement (green):** the remaining controls, with the field style of T15, and their
+   validators, and a `submitted` output that emits the `CreatePayinRequest`; T19
+   connects it to the store. The amount validator calls
+   `toMinorUnits` with the decimals of the selected pair; until a pair is selected, only the required
+   asset and network errors block the form. Messages come from the map of T12. The country control uses
+   a fixed ISO 3166-1 alpha-2 list. A hint says that an empty expiration means 30 minutes; the BFF
+   applies that default (4.6, T5).
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`.
+4. **Close:** `feat(web): validate order form accessibly`
+
+**Decision log:**
+
+**Outcome:**
+
+### T17 — `CreatePayinStore`
+
+- **Status:** `[ ]`
+- **Traces to:** 5.9, 5.10, 5.11, 10.3; design "Frontend services"
+- **Depends on:** T12
+
+**Objective:** One creation intent sends one request at a time and reuses its key on retries.
+
+**TDD plan:**
+
+1. **Test (red):** `create-payin.store.spec.ts` with `HttpTestingController`:
+   - `[5.9] ignores submissions while one is in progress`
+   - `[5.10] a retry with the same data reuses the key`
+   - `[5.11] changed data after a failure uses a new key`
+   - `[10.3] a failed creation can be retried successfully`, which proves the stream survives errors
+   - `starts a new intent after an order was created`
+2. **Implement (green):** the store as in the design: `exhaustMap` with an inner `catchError`, the key
+   kept with the serialized request, and `state` as a readonly signal.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`.
+4. **Close:** `feat(web): add idempotent order creation store`
+
+**Decision log:**
+
+**Outcome:**
+
+### T18 — `address-display` and copy action
+
+- **Status:** `[ ]`
+- **Traces to:** 7.9 (component half), 11.5, 12.1, 12.2; design "Shared components (`shared/ui`)"
+- **Depends on:** T2, T2b
+
+**Objective:** A shared, documented component shows an address, hash or link, copies its full value
+and confirms the copy.
+
+**TDD plan:**
+
+1. **Test (red):** `address-display.spec.ts`:
+   - `shows the full value by default`
+   - `a truncated value still copies in full and keeps its full accessible text`
+   - `[7.9] links to the explorer when explorerUrl exists`, with `rel="noopener noreferrer"`, and
+     shows no link without it
+   - `[11.5] confirms the copy visibly and through a live region`
+   - `reports a failed copy instead of confirming it`
+   - `[12.2] has stories for full, truncated and with explorer link`, importing the story file
+   - no axe violations
+2. **Implement (green):** `address-display`, its story file, and an internal copy button on the Angular
+   CDK clipboard and `LiveAnnouncer`, which T20 reuses. Add `@angular/cdk` if it is not installed yet.
+   Full values wrap instead of overflowing.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint` && `npm run build-storybook`.
+4. **Close:** `feat(web): add address display with accessible copy`
+
+**Decision log:**
+
+**Outcome:**
+
+### T19 — Order submission, result and BFF errors
+
+- **Status:** `[ ]`
+- **Traces to:** 5.3 (browser half), 5.8 (message), 5.9, 5.12, 5.13, 10.2 (shown on the form), 10.3,
+  11.1, 11.2; design "Pages", "Error handling";
+  `docs/design-system.md`
+- **Depends on:** T8, T16, T17, T18
+
+**Objective:** The merchant submits the form and gets either the payment link or a clear way to
+recover.
+
+**TDD plan:**
+
+1. **Test (red):** extend `create-payin.page.spec.ts`:
+   - `[5.9] submit is disabled while the request is in progress`
+   - `[5.12] shows the payment link with a copy action`
+   - `[5.13] shows the payin_id with a copy action`
+   - `[5.3] BFF field errors appear on their controls and the first one gets focus`, including a
+     nested `payer` field
+   - `[5.8] shows "Ya existe una orden con ese identificador" on that field`
+   - `[10.2] errors without a field show their translated message on the form`, parameterized with
+     `CSRF_INVALID` and `IDEMPOTENCY_KEY_REUSED`
+   - `[10.3] a network failure and a 500 keep the data and offer a retry`
+   - `[11.1] focus moves to the result heading, and both copy actions work with the keyboard`
+   - `[11.2] the result has no axe violations`
+2. **Implement (green):** connect the `submitted` output of `CreatePayinForm` to `CreatePayinStore`,
+   and pass the submitting state and the BFF `field_errors` back to the form. Reuse the button style
+   of T14. Map `field_errors` to controls, show
+   other errors in one form-level message, and show the result with `address-display`. Move focus to
+   the result heading.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`. **Checkpoint B**, manually, against
+   the BFF: create an order, repeat its identifier, and stop the BFF to see the retry.
+4. **Close:** `feat(web): submit orders and show payment link`
+
+**Decision log:**
+
+**Outcome:**
+
+### T20 — Amount formatting and `amount-display`
+
+- **Status:** `[ ]`
+- **Traces to:** 3.5, 3.6, 3.7, 11.5, 12.1, 12.2; design "Money (`shared/money`)", "Shared components"
+- **Depends on:** T2b, T18
+
+**Objective:** Any amount is displayed with every significant digit and copied in plain form, by one
+documented component.
+
+**TDD plan:**
+
+1. **Test (red):**
+   - `format-minor-units.spec.ts`: `[3.5] formats 1250500000 with 6 decimals as 1,250.50 by default
+     and 1.250,50 in es-CO`; `[3.6] keeps every significant decimal and at least two`, with 6, 7 and
+     18 decimals; an 18-decimal amount beyond the safe range of `number`, digit by digit, in both
+     locales; `[3.7] toPlainAmount returns 1250.50 in any locale`.
+   - `amount-display.spec.ts`: `[3.5] shows the amount followed by the asset`; `[3.7] [11.5] copies the
+     plain amount and confirms it`; `shows no copy action unless copyable`; `[12.2] has stories for
+     es-419, es-CO, 18 decimals and copyable`; no axe violations.
+2. **Implement (green):** `formatMinorUnits`, `toPlainAmount`, the component with the copy button of
+   T18, and its story file.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint` && `npm run build-storybook`.
+   Confirm that `shared/money` never converts an amount to `number`. Open the 4 stories in Storybook:
+   `amount` is a `bigint`, which JSON cannot serialize, and the build does not render stories.
+4. **Close:** `feat(web): display and copy exact amounts`
+
+**Decision log:**
+
+**Outcome:**
+
+### T21 — State tokens and `status-badge`
+
+- **Status:** `[ ]`
+- **Traces to:** 7.8, 7.11, 11.2 (contrast of state colors), 12.1, 12.2, 12.3; design "Shared
+  components"; `docs/design-system.md`, `docs/diagramas.md`
+- **Depends on:** T2b, T3
+
+**Objective:** Each of the 8 states has one protected, documented representation with text, icon and
+color.
+
+**TDD plan:**
+
+1. **Test (red):** `status-badge.spec.ts`, parameterized over the 8 states:
+   - `[7.11] shows the label, icon and color token defined in docs/diagramas.md`, with the expected
+     values written literally in the test so a change to the map fails
+   - `[7.8] only SETTLED uses the success color and the completed label`
+   - `[11.2] each text and background pair in tokens.css reaches a 4.5:1 contrast`
+   - `[12.3] has one story per PayinStatus`, importing the story file
+   - no axe violations; icons are hidden from assistive technology
+2. **Implement (green):** the state colors of `docs/design-system.md` in `tokens.css`, the labels,
+   icons and messages of `docs/diagramas.md`, the `Record<PayinStatus,
+   StatusPresentation>`, the component and its story file. Icons are inline SVG, without a new
+   dependency. The `CREATED` spinner stops under `prefers-reduced-motion`.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint` && `npm run build-storybook`.
+4. **Close:** `feat(web): add order status badge`
+
+**Decision log:**
+
+**Outcome:**
+
+### T22 — `PaymentStore` polling
+
+- **Status:** `[ ]`
+- **Traces to:** 6.3 (polling stops), 8.1–8.6 (state half); design "Frontend services"
+- **Depends on:** T12
+
+**Objective:** The browser holds the latest authorized view of an order and knows when it may be
+outdated.
+
+**TDD plan:**
+
+1. **Test (red):** `payment.store.spec.ts` with fake timers:
+   - `[8.1] requests immediately and then every 3 seconds`; `slow responses never overlap`
+   - `[8.1] keeps polling while EXPIRED and ON_HOLD`
+   - `[8.2] stops at SETTLED and at FAILED`
+   - `[8.3] stops when the store is destroyed`
+   - `[8.4] ignores an equal or lower version`
+   - `[8.5] a failure keeps the view, sets stale and keeps polling`
+   - `[8.5] a failed first request sets stale and keeps polling`
+   - `[8.6] the next success clears stale`, including when its version is unchanged
+   - `[6.3] a 404 sets notFound and stops`
+2. **Implement (green):** the store as in the design, with `timer(0, 3000)`, `exhaustMap` and an inner
+   `catchError`.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`.
+4. **Close:** `feat(web): poll payment state by version`
+
+**Decision log:**
+
+**Outcome:**
+
+### T23 — Payment page: link and payment instructions
+
+- **Status:** `[ ]`
+- **Traces to:** 6.2, 6.3, 6.4, 6.6 (browser half), 7.1–7.4, 7.12, 11.1, 11.2, 11.6; design "Pages";
+  `docs/design-system.md`
+- **Depends on:** T18, T20, T21, T22
+
+**Objective:** The payer opens a link and sees exactly what to send, where and on which network.
+
+**TDD plan:**
+
+1. **Test (red):** `payment.page.spec.ts`:
+   - `[6.2] /pay/:token opens without a session`
+   - `[6.3] an unknown token shows "Este enlace no es válido"`
+   - `[6.4] extra private fields in a stubbed response never reach the page`
+   - `[6.6] adds the no-referrer meta tag and removes it on leaving`
+   - `[7.1] CREATED says the address is being prepared and shows none`
+   - `[7.2] AWAITING_PAYMENT shows the exact amount, asset, network and full address`
+   - `[7.3] [11.1] the amount and the address can be copied with the keyboard`
+   - `[7.4] warns about another network or asset`
+   - `[7.12] the test environment notice is visible while loading, in CREATED and in
+     AWAITING_PAYMENT, without a dismiss action`
+   - `[11.2] no axe violations` in each case
+2. **Implement (green):** the lazy route `/pay/:token` and `PaymentPage` with its store, a loading
+   state, the two states and the notice text of the design, placed next to the address while one is
+   shown. Single-column layout that wraps long values, with no fixed widths. Buttons reuse the
+   style of T14.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`. Manually: check the
+   `Referrer-Policy` header of the served page, and the layout at 320 px. The e2e loop confirms 11.6.
+4. **Close:** `feat(web): show payment instructions`
+
+**Decision log:**
+
+**Outcome:**
+
+### T24a — `confirmation-progress`
+
+- **Status:** `[ ]`
+- **Traces to:** 7.5 (component half), 12.1, 12.2, 12.4; design "Shared components (`shared/ui`)"
+- **Depends on:** T2b
+
+**Objective:** A shared, documented component shows the confirmations reported by the BFF, with an
+adapted message when only one is required.
+
+**TDD plan:**
+
+1. **Test (red):** `confirmation-progress.spec.ts`:
+   - `[7.5] shows "5 de 12" with an accessible name`
+   - `[12.4] shows an adapted message, without a count, when one confirmation is required`, both before
+     and after it arrives
+   - `[12.2] has stories for none, partial, complete and single confirmation`, importing the story file
+   - no axe violations
+2. **Implement (green):** the component with `current` and `required` inputs, and its story file. It is
+   not a live region, so a new confirmation is not announced (11.4). Record the wording of the adapted
+   message in the Decision log, because the spec does not fix it.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint` && `npm run build-storybook`.
+4. **Close:** `feat(web): add confirmation progress`
+
+**Decision log:**
+
+**Outcome:**
+
+### T24b — Payment page: confirmations and outcome states
+
+- **Status:** `[ ]`
+- **Traces to:** 7.5–7.10, 7.12, 11.2, 11.6; design "Pages";
+  `docs/design-system.md`
+- **Depends on:** T9, T11, T19, T23, T24a
+
+**Objective:** The payer sees the real progress after paying, and only `SETTLED` reads as complete.
+
+**TDD plan:**
+
+1. **Test (red):** extend `payment.page.spec.ts`:
+   - `[7.5] DETECTED says the transfer is not confirmed and shows progress`
+   - `[7.6] CONFIRMED says crediting is pending`
+   - `[7.7] SETTLED says the payment is complete and shows its summary`: amount, asset, network,
+     reference and transaction
+   - `[7.8] no other state contains the completed message`
+   - `[7.9] shows the hash with its explorer link whenever a transaction exists`, including `ON_HOLD`,
+     and nothing when there is none
+   - `[7.10] EXPIRED, ON_HOLD and FAILED show the badge, a message and the reference`, without the
+     deposit address
+   - `[7.12] the test environment notice stays visible in these 6 states`
+   - `[11.2] no axe violations` in each state
+2. **Implement (green):** the 6 remaining states, with the messages of `docs/diagramas.md`. `ON_HOLD`
+   omits the reason, because the contract does not include it yet. Reuse the shared styles of T14 and
+   the payment page layout of T23.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`. **Checkpoint C**, manually: create
+   an order in the browser, open its link and run the script to `SETTLED`.
+4. **Close:** `feat(web): show payment progress and outcome`
+
+**Decision log:**
+
+**Outcome:**
+
+### T25 — State announcements and outdated-data warning
+
+- **Status:** `[ ]`
+- **Traces to:** 8.5, 8.6 (browser half), 11.3, 11.4; design "Pages"
+- **Depends on:** T24b
+
+**Objective:** The payer notices each state change and any loss of connection, without repeated
+announcements.
+
+**TDD plan:**
+
+1. **Test (red):** `payment.page.spec.ts` with fake timers:
+   - `[11.3] a new state changes the text of the aria-live="polite" region`
+   - `[11.4] polls and new confirmations in the same state do not touch the region`, checked with a
+     `MutationObserver`
+   - `[8.5] a failed poll keeps the state and shows the outdated-data warning`
+   - `[8.5] a failed first request shows a connection warning instead of only the loading state`
+   - `[8.6] the next successful poll removes the warning`
+2. **Implement (green):** one live region for the state that exists from the first render and depends
+   only on `status`. A separate `role="status"` container holds the visible warning bound to `stale`,
+   so repeated failures do not announce it again.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`. Manually: stop and restart the BFF
+   with the page open.
+4. **Close:** `feat(web): announce state changes and stale data`
+
+**Decision log:**
+
+**Outcome:**
+
+### T26 — Token privacy and trace id in BFF logs
+
+- **Status:** `[ ]`
+- **Traces to:** 6.5, 10.5, 10.7 (BFF half); design "REST and security adapters", "Token privacy"
+- **Depends on:** T8, T9
+
+**Objective:** Every request can be followed by its trace id without exposing the link token or
+personal data.
+
+**TDD plan:**
+
+1. **Test (red):** `LogPrivacyIT`, capturing log output and exported spans with a test span exporter.
+   `@SpringBootTest` turns off trace reporting, so the test enables it with `@AutoConfigureTracing`,
+   samples every request, and first asserts that spans were captured, so it cannot pass on an empty
+   list:
+   - `[6.5] a valid and an unknown token are absent, and /api/pay/{token} is present`
+   - `[6.5] a token in a path that matches no route, /api/pay/<token>/extra, is absent`
+   - `[10.5] the trace id sent in traceparent appears in the request log and in the error trace_id`
+   - `[10.7] creating an order, valid or rejected, logs no payer name, document or email`
+   - `[6.5] [10.7] a database failure during creation gets a 500 whose log and spans contain no payer
+     data or token`, forced with a temporary `CHECK` constraint that the test removes
+2. **Implement (green):**
+   - One structured log line per request with method, route template, status and trace id. It also
+     covers requests rejected by Spring Security. Without a matching route it writes a fixed value,
+     never the real path.
+   - The custom `ServerRequestObservationConvention`, and Tomcat access logs disabled.
+   - `logServerErrorDetail=false` on the PostgreSQL connection, so its exceptions omit row values.
+   - No trace export by default, because this feature has no collector: no OTLP trace endpoint.
+     Metrics export is already disabled in T1.
+3. **Verify:** `npm run typecheck` && `npm test`. Remove the custom convention temporarily, confirm
+   that the test fails, and restore it.
+4. **Close:** `feat(bff): trace requests without exposing tokens`
+
+**Decision log:**
+
+**Outcome:**
+
+### T27 — Global error handler
+
+- **Status:** `[ ]`
+- **Traces to:** 6.5, 10.6, 10.7 (browser half); design "HTTP interceptor and error handler"
+- **Depends on:** T12
+
+**Objective:** Unhandled browser errors are recorded with enough context to trace them and nothing
+private.
+
+**TDD plan:**
+
+1. **Test (red):** `app-error-handler.spec.ts`, capturing every console method:
+   - `[10.6] records name, code, trace id and route pattern as JSON`, for an `ApiError` and for a plain
+     `Error` without code or trace id
+   - `[10.6] receives errors thrown outside Angular and rejected promises`
+   - `[6.5] on /pay/:token, an error whose message contains the payment URL is recorded without the
+     token`
+   - `[10.7] an error whose message and cause contain a payer name, document and email is recorded
+     without them`
+2. **Implement (green):** `AppErrorHandler` in place of Angular's `ErrorHandler`, and
+   `provideBrowserGlobalErrorListeners()`. It records only the four fields above, with the route
+   pattern (`/pay/:token`) and never the current URL. It does not print the error, its message, its
+   stack or its cause.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`.
+4. **Close:** `feat(web): record unhandled errors safely`
+
+**Decision log:**
+
+**Outcome:**
+
+### T29 — Playwright setup and run instructions
+
+- **Status:** `[ ]`
+- **Traces to:** no criterion directly; enables the e2e part of 9.13, 11.1, 11.2 and 11.6; design "End
+  to end (Playwright)", and the README notes in "Design decisions and trade-offs"
+- **Depends on:** T11, T24b
+
+**Objective:** One command starts the full application for e2e tests, and a newcomer can run the flow
+from the README.
+
+**TDD plan:**
+
+1. **Test (red):** `npm run test:e2e -- --pass-with-no-tests` fails because the script does not exist.
+2. **Implement (green):**
+   - Root script `dev`, a small Node launcher without dependencies: it runs `docker compose up -d
+     --wait`, then the BFF in the `dev` profile and the frontend, and stops both on exit.
+   - `@playwright/test` and axe support, and the root script `test:e2e`.
+   - `playwright.config.ts`: `e2e/` as its test folder, `baseURL` `http://localhost:4200`, one worker,
+     a desktop project and a 320 px project, traces and screenshots kept on failure, and a JSON report
+     in `test-results/e2e-results.json`, which `healer` reads.
+   - Its `webServer` runs `npm run dev` with `reuseExistingServer` and waits for
+     `http://localhost:4200/api/session`. The 401 of that route proves that the proxy and the BFF are
+     both ready. Set a timeout that allows a first Maven build.
+   - README: requirements, browser installation (`npx playwright install chromium`), how to run, the
+     simulator script, Storybook, recommended browsers, `docker compose down -v` after a schema
+     change, and `schema.sql` instead of Flyway.
+   - **Do not create specs in `e2e/`.**
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`. The command in step 1 now starts
+   the 3 services, exits with 0 and leaves no BFF or frontend process running. The flag is only for
+   this check and is not part of the script. Follow the README from a clean copy of the project.
+4. **Close:** `chore: set up playwright and run instructions`
+
+**Decision log:**
+
+**Outcome:**
+
+---
+
+## Open items
+
+- **After T29:** run `/verify-implementation`. It closes the browser-only parts of 9.13, 11.1, 11.2
+  and 11.6.
+- **`ON_HOLD` reason:** `docs/diagramas.md` shows a reason, but `PaymentView` has no field for it.
+  Feature 2 adds it to the contract.
+- **Wallet checksum:** 4.8 is implemented as `0x` followed by 40 hexadecimal characters. The EIP-55
+  checksum is not verified.
+- **Text limits:** the spec sets no maximum length for the name, description, email or document number.
+- **ADRs and the frontend component diagram:** required by the test but not part of this spec.
+- **Before `/verify-implementation`:** the agent files that expect port 3000 and `app/**/page.tsx`
+  (`.claude/agents/generate-tests.md`, `.claude/skills/plan-test-cases`,
+  `.claude/skills/verify-implementation`) must be adapted to Angular on port 4200, and `.mcp.json`
+  and `.claude/settings.json` created.
+- **Polling request timeout:** left to feature 2.
+- **Wording to review:** the user reviews the single-confirmation message (T24a) and the connection
+  warnings (T25) when those tasks close.
