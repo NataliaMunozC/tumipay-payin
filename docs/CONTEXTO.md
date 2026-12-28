@@ -6,7 +6,6 @@ Traspaso de la fase de brainstorming (27 y 28 de diciembre de 2026). Este archiv
  
 - Prueba técnica de frontend: aplicación Angular (página de pago y consola del comercio) con un BFF en Java y Spring Boot que simula el servicio de Pay-in y la red.
 - Entrega: miércoles 30 de diciembre de 2026, 6:00 pm (Bogotá). Meta interna: 5:00 pm.
-- Sin funciones nuevas después del martes 29 en la noche.
  
 ## Alcance
  
@@ -15,7 +14,7 @@ Traspaso de la fase de brainstorming (27 y 28 de diciembre de 2026). Este archiv
 | Completo | Página de pago con los 8 estados, montos, QR (EIP-681), SSE con polling, aviso de datos desactualizados, reorg, duplicados y desorden, expiración, formulario de creación, simulador |
 | Versión mínima | Listado con filtros en la URL, detalle en tiempo real, ON_HOLD, saldos, Storybook con los 6 componentes, Web Vitals, manejo de errores, `traceparent`, CSP y encabezados de seguridad, carga diferida de rutas y `@defer`, docker-compose con PostgreSQL |
 | Solo documentado | SLI y SLO, dashboards, alertas, Prometheus, Sentry, modelo de CI, estrategia de calidad, Harness Engineering |
-| Fuera | Stellar; opcionales, salvo docker-compose |
+| Fuera | Opcionales, salvo docker-compose |
  
 Lo que quede sin hacer se declara en el README.
  
@@ -39,7 +38,7 @@ ADR obligatorios según la prueba: estado y datos remotos, detección de cambios
 | Estilos | Tailwind CSS con tokens propios y Angular CDK | Experiencia previa con Tailwind; CDK resuelve foco y anuncios |
 | Sesión y CSRF (decidido) | Cookie de sesión `HttpOnly`, `Secure` y `SameSite=Lax`, más token XSRF con el soporte de `HttpClient` | JavaScript no puede leer la sesión; la cookie viaja sola, y `SameSite` y el token cubren el CSRF |
 | Seguridad del BFF (decidido) | Spring Security, dependencia aprobada | Evita programar a mano la sesión y el CSRF |
-| Redes (decidido) | USDC y USDT en Ethereum y Polygon | Stellar aparece en la prueba solo como ejemplo |
+| Redes (decidido) | Feature 1: USDC y USDT en Ethereum y Polygon. Feature 2: se suma Stellar, solo con USDC y 7 decimales | El flujo mínimo se cierra primero con redes EVM |
  
 Por decidir: librería para el QR (requiere aprobación).
  
@@ -49,12 +48,11 @@ Por decidir: librería para el QR (requiere aprobación).
 - En desarrollo, un proxy une Angular y el BFF en un solo origen. No se configura CORS.
 - La página de pago no usa sesión: el token del enlace solo da lectura.
  
-### Efectos de dejar Stellar fuera
+### Stellar por feature
  
-- **Memo:** campo opcional en el contrato, sin interfaz, porque Ethereum y Polygon no lo requieren.
-- **7 decimales:** se cubren en los tests de montos, junto con 6 y 18.
-- **Finalidad casi inmediata:** el componente de confirmaciones adapta el mensaje cuando se requiere una sola. Se documenta en Storybook.
-- **README:** se declara como decisión de alcance.
+- **Memo:** en la feature 1 es un campo opcional del contrato, sin interfaz. En la feature 2 se muestra en la página de pago como dato obligatorio.
+- **7 decimales:** se cubren en los tests de montos desde la feature 1, junto con 6 y 18.
+- **Finalidad casi inmediata:** el componente de confirmaciones adapta el mensaje cuando se requiere una sola. Se documenta en Storybook desde la feature 1.
  
 ### Enlace de pago
  
@@ -66,7 +64,7 @@ Por decidir: librería para el QR (requiere aprobación).
 ### Features, una a la vez
  
 1. **Base y flujo mínimo (`flujo-minimo-payin`):** estructura, contrato, sesión simulada, creación de orden, página de pago con polling y simulador de pago exacto hasta SETTLED.
-2. **Tiempo real y casos difíciles:** duplicados, desorden, reorg, expiración y cuenta regresiva, SSE con reconexión, ON_HOLD, QR y contenido de la página para EXPIRED, ON_HOLD y FAILED.
+2. **Tiempo real y casos difíciles:** duplicados, desorden, reorg, expiración y cuenta regresiva, SSE con reconexión, ON_HOLD, QR, Stellar con memo y contenido de la página para EXPIRED, ON_HOLD y FAILED.
 3. **Consola:** listado, filtros, detalle, excepciones y saldos.
 4. **Cierre de calidad:** Web Vitals, revisión final de accesibilidad y seguridad, y documentos pendientes.
  
