@@ -3,15 +3,20 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { fireEvent, render, screen } from '@testing-library/angular';
+import { fireEvent, render, screen, within } from '@testing-library/angular';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { errorInterceptor } from '../../core/error.interceptor';
+import { PayinStatus } from '../../data-access/api/models/payin-status';
+import { PAYIN_STATUS } from '../../data-access/api/models/payin-status-array';
 import { PaymentView } from '../../data-access/api/models/payment-view';
 
 const TOKEN = 'demo-token';
 const ADDRESS = '0x52908400098527886E0F7030069857D2E4169EE7';
+// Invented: it belongs to no real transaction.
+const HASH = '0xaaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999';
+const EXPLORER_URL = `https://etherscan.io/tx/${HASH}`;
 const NOTICE = 'Entorno de prueba: la transacción es simulada. No envíes fondos reales.';
 const LOADING = 'Cargando la orden…';
 
@@ -30,6 +35,20 @@ const awaiting = (changes: Partial<PaymentView> = {}): PaymentView => ({
   ...changes,
 });
 const created = () => awaiting({ status: 'CREATED', version: 1, deposit_address: null });
+/** An order whose transfer was seen. It keeps the address, as the BFF does. */
+const paid = (status: PayinStatus, confirmations = 12) =>
+  awaiting({ status, confirmations, version: 9, tx_hash: HASH, explorer_url: EXPLORER_URL });
+
+// Copied by hand from docs/diagramas.md.
+const UNSUCCESSFUL: [PayinStatus, string, string][] = [
+  [
+    'EXPIRED',
+    'Vencida',
+    'La orden venció. No envíes fondos. Si ya enviaste, contacta a soporte con esta referencia.',
+  ],
+  ['ON_HOLD', 'En revisión', 'Tu pago está en revisión.'],
+  ['FAILED', 'Error', 'No pudimos procesar la orden. Contacta a soporte.'],
+];
 
 describe('PaymentPage', () => {
   /** Opens the link through the real routes, as the payer does. */
@@ -74,6 +93,18 @@ describe('PaymentPage', () => {
     expect(router.url).toBe(`/pay/${TOKEN}`);
     expect(screen.getByText(ADDRESS)).toBeTruthy();
     backend.expectNone('/api/session');
+  });
+
+  it('[6.2] opening another link shows the other order', async () => {
+    const { backend, fixture, router } = await setupWith(awaiting());
+
+    await router.navigateByUrl('/pay/other-token');
+    const request = await vi.waitFor(() => backend.expectOne('/api/pay/other-token'));
+    request.flush(awaiting({ reference: 'PAY-DEMO000002', version: 1 }));
+    await fixture.whenStable();
+
+    expect(screen.getByText('Referencia: PAY-DEMO000002')).toBeTruthy();
+    expect(screen.queryByText('Referencia: PAY-DEMO000001')).toBeNull();
   });
 
   it('[6.3] an unknown token shows "Este enlace no es válido"', async () => {
@@ -150,11 +181,102 @@ describe('PaymentPage', () => {
     ).toBeTruthy();
   });
 
+  it('[7.5] DETECTED says the transfer is not confirmed and shows progress', async () => {
+    const { container } = await setupWith(paid('DETECTED', 5));
+
+    expect(screen.getByText('Vimos tu transferencia. Aún no está confirmada.')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Confirmaciones de la red 5 de 12' })).toBeTruthy();
+    expect(container.innerHTML).not.toContain(ADDRESS);
+  });
+
+  it.each(PAYIN_STATUS.filter((status) => status !== 'DETECTED'))(
+    '[7.5] shows the progress only in DETECTED: %s',
+    async (status) => {
+      await setupWith(paid(status));
+
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    },
+  );
+
+  it('[7.6] CONFIRMED says crediting is pending', async () => {
+    const { container } = await setupWith(paid('CONFIRMED'));
+
+    expect(
+      screen.getByText('La red confirmó tu pago. Falta acreditarlo al comercio.'),
+    ).toBeTruthy();
+    expect(container.innerHTML).not.toContain(ADDRESS);
+  });
+
+  it('[7.7] SETTLED says the payment is complete and shows its summary', async () => {
+    const { container } = await setupWith(paid('SETTLED'));
+
+    expect(screen.getByText('Pago completado')).toBeTruthy();
+    expect(screen.getByText('El pago fue acreditado al comercio.')).toBeTruthy();
+    const summary = within(screen.getByRole('region', { name: 'Resumen del pago' }));
+    expect(summary.getByText('1.234567890123456789 USDC')).toBeTruthy();
+    expect(summary.getByText('ETHEREUM')).toBeTruthy();
+    expect(summary.getByText('PAY-DEMO000001')).toBeTruthy();
+    expect(summary.getByText(HASH)).toBeTruthy();
+    expect(container.innerHTML).not.toContain(ADDRESS);
+  });
+
+  it.each(PAYIN_STATUS.filter((status) => status !== 'SETTLED'))(
+    '[7.8] no other state contains the completed message: %s',
+    async (status) => {
+      const { container } = await setupWith(paid(status));
+
+      expect(container.querySelector(`[data-status="${status}"]`)).toBeTruthy();
+      expect(container.textContent).not.toMatch(/completado|fue acreditado|resumen del pago/i);
+    },
+  );
+
+  it.each<PayinStatus>(['DETECTED', 'CONFIRMED', 'SETTLED', 'ON_HOLD', 'FAILED'])(
+    '[7.9] shows the hash with its explorer link whenever a transaction exists: %s',
+    async (status) => {
+      await setupWith(paid(status));
+
+      expect(screen.getByText(HASH)).toBeTruthy();
+      const link = screen.getByRole('link', { name: /Ver en el explorador/ });
+      expect(link.getAttribute('href')).toBe(EXPLORER_URL);
+    },
+  );
+
+  it.each<PayinStatus>(['AWAITING_PAYMENT', 'EXPIRED', 'ON_HOLD', 'FAILED'])(
+    '[7.9] shows nothing when there is no transaction: %s',
+    async (status) => {
+      await setupWith(awaiting({ status, tx_hash: null, explorer_url: null }));
+
+      expect(screen.queryByText('Hash de la transacción')).toBeNull();
+      expect(screen.queryByRole('link')).toBeNull();
+    },
+  );
+
+  it.each(UNSUCCESSFUL)(
+    '[7.10] shows the badge, a message and the reference, without the deposit address: %s',
+    async (status, label, message) => {
+      const { container, copy } = await setupWith(awaiting({ status }));
+
+      expect(container.querySelector('[data-status]')?.textContent?.trim()).toBe(label);
+      expect(screen.getByText(message)).toBeTruthy();
+      expect(screen.getByText('PAY-DEMO000001')).toBeTruthy();
+      expect(container.innerHTML).not.toContain(ADDRESS);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copiar: Referencia' }));
+      expect(copy).toHaveBeenCalledExactlyOnceWith('PAY-DEMO000001');
+    },
+  );
+
   describe.each([
     ['loading', setup],
     ['unknown link', setupUnknown],
     ['CREATED', () => setupWith(created())],
     ['AWAITING_PAYMENT', () => setupWith(awaiting())],
+    ['DETECTED', () => setupWith(paid('DETECTED', 5))],
+    ['CONFIRMED', () => setupWith(paid('CONFIRMED'))],
+    ['SETTLED', () => setupWith(paid('SETTLED'))],
+    ['EXPIRED', () => setupWith(awaiting({ status: 'EXPIRED' }))],
+    ['ON_HOLD', () => setupWith(paid('ON_HOLD'))],
+    ['FAILED', () => setupWith(paid('FAILED'))],
   ])('%s', (name, open) => {
     it('[7.12] the test environment notice is visible, without a dismiss action', async () => {
       await open();

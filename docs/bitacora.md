@@ -240,3 +240,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
   `build-storybook` en verde. Natalia eligió el texto del mensaje y revisó las 5
   stories en el navegador.
+
+### T24b — Página de pago: confirmaciones y estados finales, y Checkpoint C (2026-12-29)
+
+- **Generó:** el contenido de los 6 estados que faltaban en `PaymentPage`: progreso, transacción con su
+  enlace al explorador, resumen del pago y referencia que se puede copiar, con sus tests.
+- **Se corrigió:** faltaban dos tests que señaló la verificación: abrir otro enlace muestra la otra orden,
+  y el progreso solo aparece en `DETECTED`. El código ya era correcto.
+- **Se validó:** los tests del contenido nuevo fallaron antes de implementar; `typecheck`, `test` y `lint`
+  en verde, y veredicto PASS. Natalia siguió una orden hasta "Pago completado" en el navegador y revisó la
+  página a 320 px.

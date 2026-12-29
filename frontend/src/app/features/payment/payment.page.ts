@@ -4,16 +4,21 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Meta } from '@angular/platform-browser';
 import { ActivatedRoute } from '@angular/router';
 import { errorMessage } from '../../core/error-messages';
+import { PayinStatus } from '../../data-access/api/models/payin-status';
 import { AddressDisplay } from '../../shared/ui/address-display';
 import { AmountDisplay } from '../../shared/ui/amount-display';
+import { ConfirmationProgress } from '../../shared/ui/confirmation-progress';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { STATUS_PRESENTATION } from '../../shared/ui/status-presentation';
 import { PaymentStore } from './payment.store';
 
+/** States in which the payer may have to give the reference to support, so it can be copied. */
+const SUPPORT_STATUSES: readonly PayinStatus[] = ['EXPIRED', 'ON_HOLD', 'FAILED'];
+
 /** Public and read-only: shows the payer what the BFF reports about one order. */
 @Component({
   selector: 'app-payment-page',
-  imports: [AddressDisplay, AmountDisplay, NgTemplateOutlet, StatusBadge],
+  imports: [AddressDisplay, AmountDisplay, ConfirmationProgress, NgTemplateOutlet, StatusBadge],
   providers: [PaymentStore],
   template: `
     <ng-template #notice>
@@ -72,7 +77,61 @@ import { PaymentStore } from './payment.store';
           <ng-container [ngTemplateOutlet]="notice" />
         }
 
-        <p class="text-sm text-muted wrap-anywhere">Referencia: {{ payment.reference }}</p>
+        @if (payment.status === 'DETECTED') {
+          <app-confirmation-progress
+            [current]="payment.confirmations"
+            [required]="payment.required_confirmations"
+          />
+        }
+
+        <ng-template #transaction>
+          @if (payment.tx_hash; as hash) {
+            <app-address-display
+              label="Hash de la transacción"
+              [value]="hash"
+              [explorerUrl]="payment.explorer_url"
+            />
+          }
+        </ng-template>
+
+        @if (payment.status === 'SETTLED') {
+          <section
+            class="grid grid-cols-1 gap-4 rounded-card border border-brand-200 bg-white p-4"
+            aria-labelledby="summary-heading"
+          >
+            <h2 id="summary-heading" class="text-xl font-semibold text-brand-900">
+              Resumen del pago
+            </h2>
+            <dl class="grid grid-cols-1 gap-4">
+              <div>
+                <dt class="text-sm text-muted">Monto</dt>
+                <dd>
+                  <app-amount-display
+                    [amount]="amount()"
+                    [decimals]="payment.decimals"
+                    [asset]="payment.asset"
+                  />
+                </dd>
+              </div>
+              <div>
+                <dt class="text-sm text-muted">Red</dt>
+                <dd class="font-medium wrap-anywhere">{{ payment.network }}</dd>
+              </div>
+              <div>
+                <dt class="text-sm text-muted">Referencia</dt>
+                <dd class="font-medium wrap-anywhere">{{ payment.reference }}</dd>
+              </div>
+            </dl>
+            <ng-container [ngTemplateOutlet]="transaction" />
+          </section>
+        } @else {
+          <ng-container [ngTemplateOutlet]="transaction" />
+          @if (needsSupport()) {
+            <app-address-display label="Referencia" [value]="payment.reference" />
+          } @else {
+            <p class="text-sm text-muted wrap-anywhere">Referencia: {{ payment.reference }}</p>
+          }
+        }
       } @else {
         <ng-container [ngTemplateOutlet]="notice" />
         <p>Cargando la orden…</p>
@@ -88,6 +147,10 @@ export class PaymentPage {
   protected readonly message = computed(() => {
     const view = this.store.view();
     return view ? STATUS_PRESENTATION[view.status].message : '';
+  });
+  protected readonly needsSupport = computed(() => {
+    const view = this.store.view();
+    return !!view && SUPPORT_STATUSES.includes(view.status);
   });
   protected readonly amount = computed(() => BigInt(this.store.view()?.amount ?? '0'));
 

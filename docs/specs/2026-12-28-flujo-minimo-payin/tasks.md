@@ -105,7 +105,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T22** — `PaymentStore` polling
 - [x] **T23** — Payment page: link and payment instructions
 - [x] **T24a** — `confirmation-progress`
-- [ ] **T24b** — Payment page: confirmations and outcome states
+- [x] **T24b** — Payment page: confirmations and outcome states
 
 After feature 2 and before the console:
 
@@ -1374,7 +1374,7 @@ The user checked the 5 stories in the browser. T24b uses the component in the pa
 
 ### T24b — Payment page: confirmations and outcome states
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 7.5–7.10, 7.12, 11.2, 11.6; design "Pages";
   `docs/design-system.md`
 - **Depends on:** T9, T11, T19, T23, T24a
@@ -1404,7 +1404,21 @@ The user checked the 5 stories in the browser. T24b uses the component in the pa
 
 **Decision log:**
 
-**Outcome:**
+- The reference can be copied in `EXPIRED`, `ON_HOLD` and `FAILED`, because `docs/diagramas.md` lists
+  that action. It uses `address-display`, as the `payin_id` does after creating an order.
+- The progress is shown only in `DETECTED`. In `CONFIRMED` the message already says that the network
+  confirmed the payment, so the received single-confirmation message is seen only in Storybook.
+- The transaction is shown in any state that has one, with the full hash. In `SETTLED` it is part of the
+  summary, together with the reference.
+- The verification found two test gaps, closed before the commit: the page follows the token when only
+  the token changes (T23), and the progress is absent outside `DETECTED`. Both tests were seen failing
+  against a copy with those faults.
+
+**Outcome:** Done on 2026-12-29. The tests of the new content failed before the code existed. `typecheck`,
+`test` and `lint` pass (286 frontend and 3 script tests, 124 BFF unit tests and 98 integration tests).
+Checkpoint C holds: the user created an order in the browser and followed it to `SETTLED` with the
+script, and checked the page at 320 px. The independent verification passed for T20, T21, T23, T24a and
+T24b. The e2e loop still has to confirm 11.6.
 
 ### T25 — State announcements and outdated-data warning
 
