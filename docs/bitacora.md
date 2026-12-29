@@ -21,3 +21,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   Tailwind para que solo existan nuestros colores.
 - **Se validó:** el test falló con la página de ejemplo y pasó con `App`; una plantilla rota hace
   fallar `typecheck` y `lint`; el servidor de desarrollo entrega `Referrer-Policy` y llega al BFF.
+
+### T3 — Contrato OpenAPI y cliente generado (2026-12-28)
+
+- **Generó:** `contracts/openapi.yaml` con las 7 operaciones, `OpenApiContractTest` y el cliente de
+  TypeScript, creado con `npm run api:generate`.
+- **Se corrigió:** nada en el contrato. Se agregaron dos códigos por campo que el plan no nombraba:
+  `OUT_OF_RANGE` y `UNSUPPORTED_VALUE`.
+- **Se validó:** el test falló sin contrato y sus 4 casos pasan con él; generar dos veces da archivos
+  idénticos; `typecheck`, `test` y `lint` en verde.

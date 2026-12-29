@@ -1,0 +1,405 @@
+openapi: 3.0.3
+info:
+  title: Pay-in BFF
+  version: 1.0.0
+  description: |
+    API for the merchant console and the public payment page. No `servers` are declared, so clients use
+    relative URLs on their own origin.
+
+    - Field names use `snake_case`.
+    - Amounts are strings of minor units, never JSON numbers.
+    - Every error has a stable `code` and a `trace_id`.
+
+security:
+  - session: []
+
+tags:
+  - name: Session
+  - name: Assets
+  - name: Payins
+  - name: Payment
+  - name: Simulator
+    description: Only exists in the `dev` profile.
+
+paths:
+  /api/session:
+    get:
+      tags: [Session]
+      operationId: getSession
+      summary: Returns the merchant of the session
+      description: Always delivers the `XSRF-TOKEN` cookie, also with a 401, so that login can use it.
+      responses:
+        '200':
+          description: There is a session
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Merchant' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Session]
+      operationId: login
+      summary: Starts the demo merchant session
+      security:
+        - xsrf: []
+      responses:
+        '204':
+          description: Session started; the session cookie is set
+        '403': { $ref: '#/components/responses/CsrfInvalid' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Session]
+      operationId: logout
+      summary: Closes the session
+      security:
+        - session: []
+          xsrf: []
+      responses:
+        '204':
+          description: Session closed
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfInvalid' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/assets:
+    get:
+      tags: [Assets]
+      operationId: listAssets
+      summary: Lists the supported assets and their networks
+      responses:
+        '200':
+          description: Asset catalog
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssetCatalog' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/payins:
+    post:
+      tags: [Payins]
+      operationId: createPayin
+      summary: Creates an order exactly once per Idempotency-Key
+      security:
+        - session: []
+          xsrf: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: One UUID per creation intent. Retries with the same data reuse it.
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePayinRequest' }
+      responses:
+        '200':
+          description: Repeated request; returns the original order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreatePayinResponse' }
+        '201':
+          description: Order created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreatePayinResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/CsrfInvalid' }
+        '409':
+          description: '`IDEMPOTENCY_KEY_REUSED` or `DUPLICATE_CLIENT_ORDER_ID`'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/pay/{token}:
+    get:
+      tags: [Payment]
+      operationId: getPayment
+      summary: Public, read-only view of an order
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: Unpredictable token of the payment link. Never logged.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Current state of the order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentView' }
+        '404': { $ref: '#/components/responses/PayinNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/simulator/payins/{payin_id}/events:
+    post:
+      tags: [Simulator]
+      operationId: applySimulatorEvent
+      summary: Applies one simulated event to an order
+      description: Only exists in the `dev` profile. Needs no session or XSRF token.
+      security: []
+      parameters:
+        - name: payin_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SimulatorEvent' }
+      responses:
+        '200':
+          description: Event applied
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SimulatorResult' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/PayinNotFound' }
+        '409':
+          description: '`INVALID_TRANSITION`; the order did not change'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+    xsrf:
+      type: apiKey
+      in: header
+      name: X-XSRF-TOKEN
+      description: Value of the `XSRF-TOKEN` cookie. Angular sends it by itself.
+
+  responses:
+    ValidationError:
+      description: '`VALIDATION_ERROR`, with one entry per invalid field'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthenticated:
+      description: '`UNAUTHENTICATED`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    CsrfInvalid:
+      description: '`CSRF_INVALID`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PayinNotFound:
+      description: '`PAYIN_NOT_FOUND`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    InternalError:
+      description: '`INTERNAL_ERROR`'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Merchant:
+      type: object
+      required: [merchant_name]
+      properties:
+        merchant_name: { type: string }
+
+    AssetCatalog:
+      type: object
+      required: [assets]
+      properties:
+        assets:
+          type: array
+          items: { $ref: '#/components/schemas/Asset' }
+
+    Asset:
+      type: object
+      required: [asset, networks]
+      properties:
+        asset: { type: string, example: USDC }
+        networks:
+          type: array
+          items: { $ref: '#/components/schemas/AssetNetwork' }
+
+    AssetNetwork:
+      type: object
+      required: [network, decimals, required_confirmations]
+      properties:
+        network: { type: string, example: ETHEREUM }
+        decimals:
+          type: integer
+          description: Decimals of the asset on this network.
+        required_confirmations: { type: integer }
+
+    DocumentType:
+      type: string
+      enum: [CC, CE, NIT, PASSPORT]
+
+    Payer:
+      type: object
+      required: [document_type, document_number, name, email]
+      properties:
+        document_type: { $ref: '#/components/schemas/DocumentType' }
+        document_number: { type: string }
+        name:
+          type: string
+          description: Name or business name.
+        email: { type: string, format: email }
+
+    CreatePayinRequest:
+      type: object
+      required: [client_order_id, amount, asset, network, country_code, payer]
+      properties:
+        client_order_id: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+        amount:
+          type: string
+          pattern: '^[1-9][0-9]*$'
+          maxLength: 78
+          description: Minor units. `125.50` with 6 decimals is `125500000`.
+        asset: { type: string }
+        network: { type: string }
+        country_code:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          description: ISO 3166-1 alpha-2.
+        payer: { $ref: '#/components/schemas/Payer' }
+        description: { type: string }
+        expiration_minutes: { type: integer, minimum: 5, maximum: 1440, default: 30 }
+        webhook_url:
+          type: string
+          format: uri
+          description: Must use HTTPS.
+        source_wallet_address: { type: string, pattern: '^0x[0-9a-fA-F]{40}$' }
+
+    CreatePayinResponse:
+      type: object
+      required: [payin_id, payment_url, status]
+      properties:
+        payin_id: { type: string, format: uuid }
+        payment_url: { type: string, format: uri }
+        status: { $ref: '#/components/schemas/PayinStatus' }
+
+    PayinStatus:
+      type: string
+      enum: [CREATED, AWAITING_PAYMENT, DETECTED, CONFIRMED, SETTLED, EXPIRED, ON_HOLD, FAILED]
+
+    PaymentView:
+      type: object
+      description: Never includes payer data, `payin_id` or `client_order_id`.
+      required:
+        - reference
+        - status
+        - version
+        - amount
+        - asset
+        - decimals
+        - network
+        - confirmations
+        - required_confirmations
+        - server_time
+      properties:
+        reference: { type: string }
+        status: { $ref: '#/components/schemas/PayinStatus' }
+        version: { type: integer }
+        amount: { type: string, pattern: '^[1-9][0-9]*$' }
+        asset: { type: string }
+        decimals: { type: integer }
+        network: { type: string }
+        deposit_address: { type: string, nullable: true }
+        address_memo: { type: string, nullable: true }
+        confirmations: { type: integer }
+        required_confirmations: { type: integer }
+        tx_hash: { type: string, nullable: true }
+        explorer_url: { type: string, nullable: true }
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Empty while `CREATED`; the period starts when the address is assigned.
+        server_time: { type: string, format: date-time }
+
+    SimulatorEventType:
+      type: string
+      enum: [ASSIGN_ADDRESS, DETECT_PAYMENT, ADD_CONFIRMATIONS, SETTLE]
+
+    SimulatorEvent:
+      type: object
+      required: [type]
+      properties:
+        type: { $ref: '#/components/schemas/SimulatorEventType' }
+        count:
+          type: integer
+          minimum: 1
+          description: Required only for `ADD_CONFIRMATIONS`.
+
+    SimulatorResult:
+      type: object
+      required: [status, version, confirmations]
+      properties:
+        status: { $ref: '#/components/schemas/PayinStatus' }
+        version: { type: integer }
+        confirmations: { type: integer }
+
+    Error:
+      type: object
+      required: [code, trace_id]
+      properties:
+        code:
+          type: string
+          description: One of `ErrorCode`. Clients must accept unknown codes.
+        trace_id: { type: string }
+        field_errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+
+    FieldError:
+      type: object
+      required: [field, code]
+      properties:
+        field:
+          type: string
+          description: Request field; nested ones use a dot.
+          example: payer.email
+        code:
+          type: string
+          description: One of `FieldErrorCode`. Clients must accept unknown codes.
+
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - UNAUTHENTICATED
+        - CSRF_INVALID
+        - IDEMPOTENCY_KEY_REUSED
+        - DUPLICATE_CLIENT_ORDER_ID
+        - PAYIN_NOT_FOUND
+        - INVALID_TRANSITION
+        - INTERNAL_ERROR
+
+    FieldErrorCode:
+      type: string
+      description: |
+        - `REQUIRED`: missing or empty.
+        - `NOT_POSITIVE`: zero or negative amount.
+        - `INVALID_FORMAT`: malformed value; in amounts, an exponent, a comma, a decimal point or other
+          text.
+        - `TOO_MANY_DECIMALS`: only produced by the browser, which converts the typed amount.
+        - `OUT_OF_RANGE`: the expiration, or an amount longer than 78 digits.
+        - `UNSUPPORTED_VALUE`: well-formed but not offered: asset, network, country or document type.
+      enum:
+        - REQUIRED
+        - NOT_POSITIVE
+        - INVALID_FORMAT
+        - TOO_MANY_DECIMALS
+        - OUT_OF_RANGE
+        - UNSUPPORTED_VALUE

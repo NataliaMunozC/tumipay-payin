@@ -82,7 +82,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 
 - [x] **T1** — BFF workspace, database schema and root commands
 - [x] **T2** — Angular workspace and quality commands
-- [ ] **T3** — OpenAPI contract and generated client
+- [x] **T3** — OpenAPI contract and generated client
 - [ ] **T4** — `Payin` state transitions
 - [ ] **T5** — Asset catalog and creation validation
 - [ ] **T6** — Create each order exactly once
@@ -327,7 +327,7 @@ binding made `typecheck` fail, and an image without `alt` made `lint` fail. The 
 
 ### T3 — OpenAPI contract and generated client
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** no criterion proven here; defines the interface for 1.1–1.6, 2.2, 5.1–5.8, 5.13,
   6.2–6.4, 9.1, 9.12, 10.1; design "API contract", "Data models"
 - **Depends on:** T1, T2
@@ -363,7 +363,19 @@ and the TypeScript client is generated from it.
 
 **Decision log:**
 
-**Outcome:**
+- Two codes were added to `FieldErrorCode`, because the plan fixes only the amount codes:
+  `OUT_OF_RANGE` (the expiration, or an amount longer than 78 digits) and `UNSUPPORTED_VALUE`
+  (well-formed but not offered: asset, network, country or document type).
+- Nested fields are reported with a dot, for example `payer.email`.
+- `GET /api/assets` returns `{ assets: [...] }` and not a bare array, so fields can be added later.
+- A missing `Idempotency-Key` returns `VALIDATION_ERROR` without `field_errors`, because it is a header
+  and not a form field.
+- The client uses `services: true`, which generates one injectable service per tag. By default the
+  generator only creates functions.
+- The generated code uses LF on every system, so Windows and Unix produce the same files.
+
+**Outcome:** Done on 2026-12-28. `OpenApiContractTest` failed without the contract, and its 4 tests pass
+with it. Two runs of `npm run api:generate` gave identical files. `typecheck`, `test` and `lint` pass.
 
 ### T4 — `Payin` state transitions
 

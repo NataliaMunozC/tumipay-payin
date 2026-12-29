@@ -12,6 +12,7 @@
     "test": "npm run test:web && npm run test:bff",
     "test:web": "npm --prefix frontend test",
     "test:bff": "node scripts/mvnw.mjs verify",
-    "lint": "npm --prefix frontend run lint"
+    "lint": "npm --prefix frontend run lint",
+    "api:generate": "npm --prefix frontend run api:generate"
   }
 }

@@ -4,7 +4,7 @@ import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  { ignores: ['dist/', '.angular/', 'coverage/'] },
+  { ignores: ['dist/', '.angular/', 'coverage/', 'src/app/data-access/api/'] },
   {
     files: ['**/*.ts'],
     extends: [
