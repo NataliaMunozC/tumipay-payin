@@ -230,3 +230,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   lo detectó un test.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
   `build-storybook` en verde.
+
+### T24a — `confirmation-progress` (2026-12-29)
+
+- **Generó:** `ConfirmationProgress`, que muestra las confirmaciones con una barra ("5 de 12") o un
+  mensaje adaptado cuando la red pide una sola, con sus 5 stories y 11 tests.
+- **Se corrigió:** faltaba un espacio entre la etiqueta y el conteo para lectores de pantalla; lo detectó
+  un test.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
+  `build-storybook` en verde. Natalia eligió el texto del mensaje y revisó las 5
+  stories en el navegador.

@@ -104,7 +104,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T21** — State tokens and `status-badge`
 - [x] **T22** — `PaymentStore` polling
 - [x] **T23** — Payment page: link and payment instructions
-- [ ] **T24a** — `confirmation-progress`
+- [x] **T24a** — `confirmation-progress`
 - [ ] **T24b** — Payment page: confirmations and outcome states
 
 After feature 2 and before the console:
@@ -1337,7 +1337,7 @@ browser. The e2e loop still has to confirm 11.6.
 
 ### T24a — `confirmation-progress`
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 7.5 (component half), 12.1, 12.2, 12.4; design "Shared components (`shared/ui`)"
 - **Depends on:** T2b
 
@@ -1360,7 +1360,17 @@ adapted message when only one is required.
 
 **Decision log:**
 
-**Outcome:**
+- Wording for a single confirmation. Before it arrives: "Esta red solo necesita una confirmación. La
+  estamos esperando.", chosen by the user on 2026-12-29. After: "La red ya confirmó la transferencia."
+  Neither says that the payment is complete, because only `SETTLED` does.
+- The bar is a native `<progress>` inside a `<label>`, so its accessible name is the visible text:
+  "Confirmaciones de la red 5 de 12". A single confirmation shows no bar.
+- The bar uses `status-progress`, the color of `DETECTED` and `CONFIRMED`, also when it is full. Green
+  stays only for `SETTLED`.
+
+**Outcome:** Done on 2026-12-29. The new spec failed before the code existed. `typecheck`, `test`, `lint` and
+`build-storybook` pass (244 frontend and 3 script tests, 124 BFF unit tests and 98 integration tests).
+The user checked the 5 stories in the browser. T24b uses the component in the page.
 
 ### T24b — Payment page: confirmations and outcome states
 
@@ -1566,5 +1576,4 @@ from the README.
   `.claude/skills/verify-implementation`) must be adapted to Angular on port 4200, and `.mcp.json`
   and `.claude/settings.json` created.
 - **Polling request timeout:** left to feature 2.
-- **Wording to review:** the user reviews the single-confirmation message (T24a) and the connection
-  warnings (T25) when those tasks close.
+- **Wording to review:** the user reviews the connection warnings (T25) when that task closes.
