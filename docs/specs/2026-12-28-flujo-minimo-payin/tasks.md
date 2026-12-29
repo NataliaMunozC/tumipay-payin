@@ -85,7 +85,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T3** — OpenAPI contract and generated client
 - [x] **T4** — `Payin` state transitions
 - [x] **T5** — Asset catalog and creation validation
-- [ ] **T6** — Create each order exactly once
+- [x] **T6** — Create each order exactly once
 - [ ] **T7** — Merchant session, XSRF and error format
 - [ ] **T8** — Catalog and order creation endpoints
 - [ ] **T9** — Payment view endpoint
@@ -471,7 +471,7 @@ invalid field.
 
 ### T6 — Create each order exactly once
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 5.1, 5.5–5.8, 6.1, 9.11 (initial entry); design "Create an order", "Identifiers"
 - **Depends on:** T4, T5
 
@@ -497,7 +497,23 @@ invalid field.
 
 **Decision log:**
 
-**Outcome:**
+- New ports: `TransactionRunner`, so the application layer stays free of Spring, and
+  `ReferenceGenerator`.
+- `Payin` gains `reference`, `linkToken`, `asset` and `network`. `requiredConfirmations` comes from
+  the catalog.
+- The request hash is SHA-256 over the validated command, each value with its length. A new field of
+  the command must be added to `RequestHash`.
+- `ON CONFLICT (merchant_id, client_order_id) DO NOTHING` detects the duplicate of 5.8. Any other
+  constraint still fails.
+- `findForUpdate` already loads the transaction, which T10 needs. `findByToken` and `save` stay for
+  T9 and T10.
+- The first verification failed: no test checked the time of the history entry (9.11), and 5.6 only
+  changed the amount. Both tests were completed; the production code did not change.
+
+**Outcome:** Done on 2026-12-28, verified by `task-verifier` (PASS). `typecheck` and `npm test` pass (124
+BFF unit tests and 39 integration tests, with the concurrency test run 20 times). 5.1, 5.5–5.8, 6.1
+and the initial history entry of 9.11 are verified in the use case; their HTTP and UI halves stay
+with T8 and T19.
 
 ### T7 — Merchant session, XSRF and error format
 

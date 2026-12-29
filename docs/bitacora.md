@@ -4,6 +4,10 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 
 ## flujo-minimo-payin
 
+> **Decisión de proceso (2026-12-28):** todas las tareas siguen TDD y cierran con `typecheck` y tests.
+> `task-verifier` corre al cerrar solo T6, T7, T10, T13 y T22, donde un error cuesta más; las demás se
+> verifican en los checkpoints A, B y C. Motivo: plazo de entrega del 30 de diciembre.
+
 ### T1 — Base del BFF, esquema y comandos raíz (2026-12-28)
 
 - **Generó:** proyecto Spring Boot 4.1.4 con sus tres capas, `schema.sql`, `docker-compose.yml`,
@@ -48,3 +52,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   de email, opcionales en blanco) y que T8 debe impedir que Jackson trunque la expiración.
 - **Se validó:** 68 casos fallaron contra el esqueleto y pasan con la implementación; `typecheck` y
   `test` en verde.
+
+### T6 — Crear cada orden exactamente una vez (2026-12-28)
+
+- **Generó:** el caso de uso `CreatePayin` con sus puertos, los adaptadores JDBC, el hash de la
+  petición, los generadores de token y referencia, y `CreatePayinIT`.
+- **Se corrigió:** `task-verifier` rechazó la primera versión: ningún test revisaba la hora del
+  historial y el de datos distintos solo cambiaba el monto. Se completaron los dos tests.
+- **Se validó:** 26 casos fallaron contra el esqueleto; `typecheck` y `test` en verde, y segundo
+  veredicto PASS.

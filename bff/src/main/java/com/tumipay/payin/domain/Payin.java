@@ -7,9 +7,13 @@ import java.util.UUID;
 /** A pay-in order. Immutable: applying an event returns a new one. */
 public record Payin(
     UUID id,
+    String reference,
+    String linkToken,
     PayinStatus status,
     int version,
     Amount amount,
+    String asset,
+    String network,
     int requiredConfirmations,
     int expirationMinutes,
     String depositAddress,
@@ -72,9 +76,13 @@ public record Payin(
       PayinStatus nextStatus, String address, Instant expiration, Transaction nextTransaction) {
     return new Payin(
         id,
+        reference,
+        linkToken,
         nextStatus,
         version + 1,
         amount,
+        asset,
+        network,
         requiredConfirmations,
         expirationMinutes,
         address,

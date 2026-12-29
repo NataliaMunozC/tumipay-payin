@@ -33,7 +33,19 @@ class PayinTest {
 
   private static Payin created() {
     return new Payin(
-        UUID.randomUUID(), PayinStatus.CREATED, 1, new Amount(AMOUNT), REQUIRED, 30, null, null, null);
+        UUID.randomUUID(),
+        "PAY-0000000000",
+        "token",
+        PayinStatus.CREATED,
+        1,
+        new Amount(AMOUNT),
+        "USDC",
+        "ETHEREUM",
+        REQUIRED,
+        30,
+        null,
+        null,
+        null);
   }
 
   private static Payin awaitingPayment() {
@@ -51,9 +63,13 @@ class PayinTest {
   private static Payin copyWithStatus(Payin base, PayinStatus status) {
     return new Payin(
         base.id(),
+        base.reference(),
+        base.linkToken(),
         status,
         base.version(),
         base.amount(),
+        base.asset(),
+        base.network(),
         base.requiredConfirmations(),
         base.expirationMinutes(),
         base.depositAddress(),
