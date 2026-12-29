@@ -2,7 +2,7 @@ package com.tumipay.payin.domain;
 
 import java.math.BigInteger;
 
-/** Something that happened to an order. Sealed: these four are the only events. */
+/** Something that happened to an order. Sealed: these are the only events. */
 public sealed interface PayinEvent {
 
   record AddressAssigned(String address) implements PayinEvent {}
@@ -20,4 +20,13 @@ public sealed interface PayinEvent {
   }
 
   record Settled() implements PayinEvent {}
+
+  /** The time to pay ended without a transfer. */
+  record Expired() implements PayinEvent {}
+
+  /** The network removed the transfer that had been observed. */
+  record Reorged() implements PayinEvent {}
+
+  /** An error that cannot be recovered. */
+  record Failed() implements PayinEvent {}
 }

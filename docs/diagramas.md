@@ -13,6 +13,7 @@ stateDiagram-v2
     CREATED --> FAILED: error no recuperable al asignar
     AWAITING_PAYMENT --> DETECTED: transferencia observada
     AWAITING_PAYMENT --> EXPIRED: vence sin pago
+    AWAITING_PAYMENT --> ON_HOLD: pago detectado después de vencer
     DETECTED --> CONFIRMED: confirmaciones completas y monto exacto
     DETECTED --> ON_HOLD: confirmaciones completas y monto distinto
     DETECTED --> AWAITING_PAYMENT: reorg, orden vigente

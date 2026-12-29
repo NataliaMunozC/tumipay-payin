@@ -21,7 +21,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
 ## Task overview
 
 - [x] **T1** — Contract
-- [ ] **T2** — Domain: amounts, expiration, reorg and duplicates
+- [x] **T2** — Domain: amounts, expiration, reorg and duplicates
 - [ ] **T3** — Persistence and expiration job
 - [ ] **T4** — SSE channel
 - [ ] **T5** — Simulator and script scenarios
@@ -94,7 +94,7 @@ ran at the same time; alone, all passed. The new fields are empty until T4.
 
 ### T2 — Domain: amounts, expiration, reorg and duplicates
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 1.1–1.4, 2.2–2.4, 3.1–3.5, 4.1–4.5; design "Domain"
 - **Depends on:** T1
 
@@ -112,7 +112,18 @@ ran at the same time; alone, all passed. The new fields are empty until T4.
 
 **Decision log:**
 
-**Outcome:**
+- The repeated transfer is checked before the status, so it changes nothing in any state (4.1).
+- After a reorg, the order keeps the reverted transaction as its current one until another arrives. An order
+  that then expires stays `EXPIRED`, and no longer reports the reorg.
+- A late transfer is held with 0 confirmations: `ON_HOLD` accepts no more events in this application.
+- `rejectsInvalidPairs` now detects a transfer with another hash. With the same one, 4.1 would answer first
+  and 4.3 would not be tested.
+
+**Outcome:** Done on 2026-12-29. The tests did not compile before the code existed. `typecheck`, `test` and
+`lint` pass (286 frontend and 3 script tests, 169 BFF unit tests and 98 integration tests; the existing
+integration tests did not change). Three faults introduced in a copy (the exact limit, a reverted transfer
+that reappears, and a reorg after settling) were detected. The hold reason and the reverted mark are not
+stored until T3.
 
 ### T3 — Persistence and expiration job
 

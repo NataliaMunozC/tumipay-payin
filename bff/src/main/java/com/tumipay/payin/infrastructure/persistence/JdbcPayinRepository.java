@@ -107,6 +107,7 @@ class JdbcPayinRepository implements PayinRepository {
         order.expirationMinutes(),
         null,
         null,
+        null,
         null);
   }
 
@@ -196,7 +197,9 @@ class JdbcPayinRepository implements PayinRepository {
                 row.getLong("block_number"),
                 row.getString("from_address"),
                 amount(row, "tx_amount"),
-                row.getInt("confirmations"));
+                row.getInt("confirmations"),
+                // Not stored yet (T3 of tiempo-real).
+                false);
     OffsetDateTime expiresAt = row.getObject("expires_at", OffsetDateTime.class);
     Instant expiration = expiresAt == null ? null : expiresAt.toInstant();
 
@@ -213,7 +216,9 @@ class JdbcPayinRepository implements PayinRepository {
         row.getInt("expiration_minutes"),
         row.getString("deposit_address"),
         expiration,
-        transaction);
+        transaction,
+        // Not stored yet (T3 of tiempo-real).
+        null);
   }
 
   private static Amount amount(ResultSet row, String column) throws SQLException {

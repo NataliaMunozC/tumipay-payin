@@ -25,7 +25,16 @@ class PayinTest {
   private static final PayinEvent ASSIGN = new PayinEvent.AddressAssigned("0xdeposit");
   private static final PayinEvent DETECT =
       new PayinEvent.PaymentDetected("0xhash", 100L, "0xpayer", AMOUNT);
+  private static final PayinEvent DETECT_OTHER =
+      new PayinEvent.PaymentDetected("0xother", 200L, "0xpayer", AMOUNT);
   private static final PayinEvent SETTLE = new PayinEvent.Settled();
+  private static final PayinEvent EXPIRE = new PayinEvent.Expired();
+  private static final PayinEvent REORG = new PayinEvent.Reorged();
+  private static final PayinEvent FAIL = new PayinEvent.Failed();
+
+  /** The orders of these tests last 30 minutes from NOW. */
+  private static final Instant EXPIRES_AT = NOW.plusSeconds(30 * 60);
+  private static final Instant JUST_BEFORE = EXPIRES_AT.minusNanos(1);
 
   private static PayinEvent confirmations(int count) {
     return new PayinEvent.ConfirmationsAdded(count);
@@ -43,6 +52,7 @@ class PayinTest {
         "ETHEREUM",
         REQUIRED,
         30,
+        null,
         null,
         null,
         null);
@@ -74,7 +84,28 @@ class PayinTest {
         base.expirationMinutes(),
         base.depositAddress(),
         base.expiresAt(),
-        base.transaction());
+        base.transaction(),
+        base.holdReason());
+  }
+
+  private static Payin settled() {
+    return confirmed().apply(SETTLE, NOW);
+  }
+
+  private static Payin expired() {
+    return awaitingPayment().apply(EXPIRE, EXPIRES_AT);
+  }
+
+  /** An order whose transfer, of the given amount, has all its confirmations. */
+  private static Payin confirmedWith(BigInteger received) {
+    return awaitingPayment()
+        .apply(new PayinEvent.PaymentDetected("0xhash", 100L, "0xpayer", received), NOW)
+        .apply(confirmations(REQUIRED), NOW);
+  }
+
+  private static void assertHeld(Payin payin, HoldReason reason) {
+    assertThat(payin.status()).isEqualTo(PayinStatus.ON_HOLD);
+    assertThat(payin.holdReason()).isEqualTo(reason);
   }
 
   @Test
@@ -105,7 +136,7 @@ class PayinTest {
 
     assertThat(next.status()).isEqualTo(PayinStatus.DETECTED);
     assertThat(next.transaction())
-        .isEqualTo(new Transaction("0xhash", 100L, "0xpayer", new Amount(AMOUNT), 0));
+        .isEqualTo(new Transaction("0xhash", 100L, "0xpayer", new Amount(AMOUNT), 0, false));
   }
 
   @Test
@@ -148,7 +179,7 @@ class PayinTest {
   }
 
   static Stream<Arguments> invalidPairs() {
-    List<PayinEvent> events = List.of(ASSIGN, DETECT, confirmations(1), SETTLE);
+    List<PayinEvent> events = List.of(ASSIGN, DETECT_OTHER, confirmations(1), SETTLE, EXPIRE, REORG, FAIL);
     return Arrays.stream(PayinStatus.values())
         .flatMap(
             status ->
@@ -160,15 +191,23 @@ class PayinTest {
   private static boolean isValid(PayinStatus status, PayinEvent event) {
     return switch (event) {
       case PayinEvent.AddressAssigned e -> status == PayinStatus.CREATED;
-      case PayinEvent.PaymentDetected e -> status == PayinStatus.AWAITING_PAYMENT;
+      case PayinEvent.PaymentDetected e ->
+          status == PayinStatus.AWAITING_PAYMENT || status == PayinStatus.EXPIRED;
       case PayinEvent.ConfirmationsAdded e -> status == PayinStatus.DETECTED;
       case PayinEvent.Settled e -> status == PayinStatus.CONFIRMED;
+      case PayinEvent.Expired e -> status == PayinStatus.AWAITING_PAYMENT;
+      case PayinEvent.Reorged e ->
+          status == PayinStatus.DETECTED
+              || status == PayinStatus.CONFIRMED
+              || status == PayinStatus.SETTLED;
+      case PayinEvent.Failed e ->
+          status == PayinStatus.CREATED || status == PayinStatus.CONFIRMED;
     };
   }
 
   @ParameterizedTest(name = "{0} rejects {1}")
   @MethodSource("invalidPairs")
-  @DisplayName("[9.9] rejects every other state and event pair")
+  @DisplayName("[9.9] [F2 4.3] [F2 4.5] rejects every other state and event pair")
   void rejectsInvalidPairs(PayinStatus status, PayinEvent event) {
     Payin payin = copyWithStatus(confirmed(), status);
     Payin before = copyWithStatus(payin, status);
@@ -199,5 +238,178 @@ class PayinTest {
   void amountMustBePositive(String value) {
     assertThatThrownBy(() -> new Amount(new BigInteger(value)))
         .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  @DisplayName("[F2 1.1] the exact amount is confirmed, without a hold reason")
+  void exactAmountIsConfirmed() {
+    Payin next = confirmedWith(AMOUNT);
+
+    assertThat(next.status()).isEqualTo(PayinStatus.CONFIRMED);
+    assertThat(next.holdReason()).isNull();
+  }
+
+  @Test
+  @DisplayName("[F2 1.2] one minor unit less is held as UNDERPAID")
+  void lowerAmountIsHeld() {
+    assertHeld(confirmedWith(AMOUNT.subtract(BigInteger.ONE)), HoldReason.UNDERPAID);
+  }
+
+  @Test
+  @DisplayName("[F2 1.3] one minor unit more is held as OVERPAID")
+  void higherAmountIsHeld() {
+    assertHeld(confirmedWith(AMOUNT.add(BigInteger.ONE)), HoldReason.OVERPAID);
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {-1, 1})
+  @DisplayName("[F2 1.4] another amount stays DETECTED until its last confirmation")
+  void anotherAmountWaitsForItsConfirmations(int difference) {
+    BigInteger received = AMOUNT.add(BigInteger.valueOf(difference));
+    Payin next =
+        awaitingPayment()
+            .apply(new PayinEvent.PaymentDetected("0xhash", 100L, "0xpayer", received), NOW)
+            .apply(confirmations(REQUIRED - 1), NOW);
+
+    assertThat(next.status()).isEqualTo(PayinStatus.DETECTED);
+    assertThat(next.holdReason()).isNull();
+  }
+
+  @Test
+  @DisplayName("[F2 2.1] an unpaid order expires and keeps its expiration time")
+  void unpaidOrderExpires() {
+    Payin next = awaitingPayment().apply(EXPIRE, EXPIRES_AT.plusSeconds(5));
+
+    assertThat(next.status()).isEqualTo(PayinStatus.EXPIRED);
+    assertThat(next.expiresAt()).isEqualTo(EXPIRES_AT);
+  }
+
+  @Test
+  @DisplayName("an order expired ahead of time is late from that moment")
+  void earlyExpirationMovesTheExpirationTime() {
+    assertThat(awaitingPayment().apply(EXPIRE, NOW).expiresAt()).isEqualTo(NOW);
+  }
+
+  @Test
+  @DisplayName("[F2 2.2] a transfer detected on time confirms and settles after the expiration")
+  void detectedOnTimeContinuesAfterTheExpiration() {
+    Payin next =
+        awaitingPayment()
+            .apply(DETECT, JUST_BEFORE)
+            .apply(confirmations(REQUIRED), EXPIRES_AT.plusSeconds(60))
+            .apply(SETTLE, EXPIRES_AT.plusSeconds(120));
+
+    assertThat(next.status()).isEqualTo(PayinStatus.SETTLED);
+  }
+
+  @Test
+  @DisplayName("[F2 2.3] a transfer on an EXPIRED order is recorded and held as LATE")
+  void transferAfterExpiringIsLate() {
+    Payin next = expired().apply(DETECT, EXPIRES_AT.plusSeconds(60));
+
+    assertHeld(next, HoldReason.LATE);
+    assertThat(next.transaction().txHash()).isEqualTo("0xhash");
+  }
+
+  @Test
+  @DisplayName("[F2 2.4] a transfer at the exact expiration time is late, one just before is not")
+  void exactExpirationTimeIsLate() {
+    assertHeld(awaitingPayment().apply(DETECT, EXPIRES_AT), HoldReason.LATE);
+    assertThat(awaitingPayment().apply(DETECT, JUST_BEFORE).status())
+        .isEqualTo(PayinStatus.DETECTED);
+  }
+
+  static Stream<Payin> unsettled() {
+    return Stream.of(detected(), confirmed());
+  }
+
+  @ParameterizedTest
+  @MethodSource("unsettled")
+  @DisplayName("[F2 3.1] [F2 3.4] [F2 3.5] a reorg on time returns to AWAITING_PAYMENT")
+  void reorgOnTime(Payin payin) {
+    Payin next = payin.apply(REORG, JUST_BEFORE);
+
+    assertThat(next.status()).isEqualTo(PayinStatus.AWAITING_PAYMENT);
+    assertThat(next.reorgDetected()).isTrue();
+    assertThat(next.holdReason()).isNull();
+    assertThat(next.version()).isEqualTo(payin.version() + 1);
+    assertThat(next.expiresAt()).isEqualTo(EXPIRES_AT);
+    assertThat(next.transaction().txHash()).isEqualTo("0xhash");
+    assertThat(next.transaction().reverted()).isTrue();
+  }
+
+  @ParameterizedTest
+  @MethodSource("unsettled")
+  @DisplayName("[F2 3.2] a reorg at the expiration time is held as REVERTED")
+  void reorgAfterExpiring(Payin payin) {
+    Payin next = payin.apply(REORG, EXPIRES_AT);
+
+    assertHeld(next, HoldReason.REVERTED);
+    assertThat(next.transaction().reverted()).isTrue();
+    assertThat(next.reorgDetected()).isFalse();
+  }
+
+  @Test
+  @DisplayName("[F2 3.3] a reorg of a SETTLED order is held as REVERTED, even on time")
+  void reorgAfterSettling() {
+    Payin next = settled().apply(REORG, NOW);
+
+    assertHeld(next, HoldReason.REVERTED);
+    assertThat(next.transaction().reverted()).isTrue();
+  }
+
+  @Test
+  @DisplayName("[F2 3.1] an order that was never reverted reports no reorg")
+  void noReorgWithoutAReversal() {
+    assertThat(awaitingPayment().reorgDetected()).isFalse();
+    assertThat(detected().reorgDetected()).isFalse();
+  }
+
+  static Stream<Payin> withTransfer() {
+    return Stream.of(
+        detected(),
+        confirmed(),
+        settled(),
+        confirmedWith(AMOUNT.add(BigInteger.ONE)),
+        expired().apply(DETECT, EXPIRES_AT));
+  }
+
+  @ParameterizedTest
+  @MethodSource("withTransfer")
+  @DisplayName("[F2 4.1] the same transfer again changes nothing, not even the version")
+  void repeatedTransferChangesNothing(Payin payin) {
+    assertThat(payin.apply(DETECT, EXPIRES_AT.plusSeconds(60))).isSameAs(payin);
+  }
+
+  @Test
+  @DisplayName("[F2 4.2] a reverted transfer that reappears is a new detection")
+  void revertedTransferReappears() {
+    Payin next =
+        detected().apply(confirmations(5), NOW).apply(REORG, NOW).apply(DETECT, JUST_BEFORE);
+
+    assertThat(next.status()).isEqualTo(PayinStatus.DETECTED);
+    assertThat(next.transaction().reverted()).isFalse();
+    assertThat(next.transaction().confirmations()).isZero();
+    assertThat(next.reorgDetected()).isFalse();
+  }
+
+  @Test
+  @DisplayName("[F2 4.2] a reverted transfer that reappears after the expiration is late")
+  void revertedTransferReappearsLate() {
+    assertHeld(detected().apply(REORG, NOW).apply(DETECT, EXPIRES_AT), HoldReason.LATE);
+  }
+
+  static Stream<Payin> canFail() {
+    return Stream.of(created(), confirmed());
+  }
+
+  @ParameterizedTest
+  @MethodSource("canFail")
+  @DisplayName("[F2 4.4] an unrecoverable error moves CREATED and CONFIRMED to FAILED")
+  void unrecoverableError(Payin payin) {
+    Payin next = payin.apply(FAIL, NOW);
+
+    assertThat(next.status()).isEqualTo(PayinStatus.FAILED);
+    assertThat(next.version()).isEqualTo(payin.version() + 1);
   }
 }

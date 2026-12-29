@@ -271,3 +271,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   el código.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. En la primera
   corrida, 3 tests del frontend agotaron su tiempo al correr junto con los del BFF; solos, pasaron.
+
+### T2 — Dominio: montos, vencimiento, reorg y duplicados (2026-12-29)
+
+- **Generó:** las reglas nuevas de `Payin`, los eventos de vencimiento, reorg y error, los motivos de
+  `ON_HOLD` y sus tests. Agregó a `docs/diagramas.md` la transición aprobada para un pago tardío.
+- **Se corrigió:** el test de transiciones inválidas usaba el mismo hash del pago ya registrado, así que ya no
+  habría probado el rechazo de otro pago.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Tres errores
+  introducidos a propósito en una copia fueron detectados.
