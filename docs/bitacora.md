@@ -98,3 +98,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   porque ningún test probaba la hora del historial.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck` y `test` en verde, sin `@Profile`
   falla el test de 9.2, y segundo veredicto PASS.
+
+### T11 — Script del simulador y Checkpoint A (2026-12-29)
+
+- **Generó:** `scripts/simulate-payin.mjs` sin dependencias, sus 3 tests con `node --test` y
+  `test:scripts` dentro de `npm test`.
+- **Se corrigió:** el script y el stub usaban un estado `CONFIRMING` que no existe; lo mostró la corrida
+  contra el BFF real. El stub ahora pide 5 confirmaciones, para que un número fijo no pase.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde;
+  Checkpoint A hasta `SETTLED` y veredicto PASS.

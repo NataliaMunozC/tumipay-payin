@@ -90,7 +90,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T8** — Catalog and order creation endpoints
 - [x] **T9** — Payment view endpoint
 - [x] **T10** — Simulator endpoint and persisted transitions
-- [ ] **T11** — Simulator script
+- [x] **T11** — Simulator script
 - [ ] **T12** — HTTP interceptors and error messages
 - [ ] **T13** — `toMinorUnits`
 - [ ] **T14** — Login page, session service and guard
@@ -715,7 +715,7 @@ proved the time of each history entry (9.11); after adding it, PASS.
 
 ### T11 — Simulator script
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 9.13; design "Simulator script"
 - **Depends on:** T8, T9 (both for Checkpoint A), T10
 
@@ -735,7 +735,20 @@ proved the time of each history entry (9.11); after adding it, PASS.
 
 **Decision log:**
 
-**Outcome:**
+- The script adds confirmations while the status is `DETECTED`; the BFF decides when the order is
+  `CONFIRMED`. The first version used a `CONFIRMING` status that does not exist; the manual run
+  showed it.
+- `--base-url` defaults to `http://localhost:8080`.
+- The script needs the BFF in the `dev` profile:
+  `npm run typecheck:bff` needs `JAVA_HOME`; start with
+  `node scripts/mvnw.mjs spring-boot:run -Dspring-boot.run.profiles=dev`. T29 must write it in the run
+  instructions.
+
+**Outcome:** Done on 2026-12-29. `npm run typecheck` and `npm test` pass (3 script tests, 124 BFF unit
+tests and 98 integration tests). Checkpoint A holds: against PostgreSQL and the BFF in `dev`, orders
+created over HTTP reached `SETTLED` in the payment view through the script, on Polygon (5
+confirmations) and Ethereum (12). Running it again gives `INVALID_TRANSITION` and exit code 1.
+`task-verifier`: PASS. The e2e loop still runs the script against the full application (9.13).
 
 ### T12 — HTTP interceptors and error messages
 
