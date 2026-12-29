@@ -56,7 +56,7 @@ import { CreatePayinStore } from './create-payin.store';
             </h2>
             <p class="mt-2">Comparte el enlace con el pagador para que complete el pago.</p>
           </div>
-          <app-address-display label="Enlace de pago" [value]="order.paymentUrl" />
+          <app-address-display navigable label="Enlace de pago" [value]="order.paymentUrl" />
           <app-address-display label="ID del pay-in (payin_id)" [value]="order.payinId" />
           <button
             type="button"

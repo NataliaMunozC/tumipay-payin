@@ -221,3 +221,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   defecto de T18, y se corrigió con su propio test y commit.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Natalia
   revisó la página a 320 px y aprobó el texto de la advertencia sobre la red y el activo.
+
+### Ajuste a T19 — Enlace de pago navegable (2026-12-29)
+
+- **Generó:** a pedido de Natalia, el enlace de pago de "Orden creada" se puede abrir en otra pestaña,
+  además de copiarse. Se amplió el criterio 5.12, y `AddressDisplay` tiene una story y 3 tests más.
+- **Se corrigió:** faltaba un espacio entre el enlace y "(abre otra pestaña)" para lectores de pantalla;
+  lo detectó un test.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
+  `build-storybook` en verde.

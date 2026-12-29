@@ -283,7 +283,7 @@ this.submit$.pipe(
 |---|---|---|
 | `amount-display` | `amount: bigint`, `decimals`, `asset`, `locale = 'es-419'`, `copyable` | Copies the plain amount; stories in `es-419` and `es-CO` |
 | `status-badge` | `status` | Icon, text and color from one protected map |
-| `address-display` | `value`, `label`, `explorerUrl?`, `truncate` | The deposit address is never truncated |
+| `address-display` | `value`, `label`, `explorerUrl?`, `navigable`, `truncate` | The deposit address is never truncated. `navigable` makes the value itself a link; only the payment link uses it |
 | `confirmation-progress` | `current`, `required` | Adapted message when `required` is 1 |
 
 A `Record<PayinStatus, StatusPresentation>` makes the compiler fail when a state has no

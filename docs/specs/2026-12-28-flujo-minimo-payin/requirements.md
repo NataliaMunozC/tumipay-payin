@@ -1,6 +1,7 @@
 # Requirements — Minimal Pay-in Flow (`flujo-minimo-payin`)
 
-**Status:** Approved (2026-12-28; 5.14 added and approved on 2026-12-29)
+**Status:** Approved (2026-12-28; 5.14 added, and 5.12 extended with the link, on
+2026-12-29)
 **Date:** 2026-12-28
 **Author:** NataliaMunozC
 
@@ -142,7 +143,8 @@ click never charges my customer twice.
       `Idempotency-Key`.
 5.11. WHEN the merchant changes the data after a failed attempt THE SYSTEM SHALL use a new
       `Idempotency-Key`.
-5.12. WHEN an order is created THE SYSTEM SHALL show its payment link with a copy action.
+5.12. WHEN an order is created THE SYSTEM SHALL show its payment link with a copy action,
+      and as a link that opens the payment page in another tab.
 5.13. WHEN an order is created THE SYSTEM SHALL show its `payin_id` to the merchant with a copy
       action.
 

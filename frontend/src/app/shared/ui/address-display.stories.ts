@@ -29,3 +29,7 @@ export const WithExplorerLink: Story = {
     explorerUrl: `https://etherscan.io/tx/${HASH}`,
   },
 };
+
+export const Navigable: Story = {
+  args: { value: 'http://localhost:4200/pay/demo-link', label: 'Enlace de pago', navigable: true },
+};

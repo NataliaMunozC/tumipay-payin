@@ -160,6 +160,16 @@ describe('CreatePayinPage', () => {
       expectCreation();
     });
 
+    it('[5.12] only the payment link opens in another tab', async () => {
+      const { send, accept } = await setupFilled();
+      await send();
+      await accept();
+
+      const links = screen.getAllByRole('link');
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([PAYMENT_URL]);
+      expect(links[0].getAttribute('target')).toBe('_blank');
+    });
+
     it('[5.12] shows the payment link with a copy action', async () => {
       const { send, accept, copy, container } = await setupFilled();
       await send();

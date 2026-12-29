@@ -1112,6 +1112,7 @@ recover.
 1. **Test (red):** extend `create-payin.page.spec.ts`:
    - `[5.9] submit is disabled while the request is in progress`
    - `[5.12] shows the payment link with a copy action`
+   - `[5.12] only the payment link opens in another tab` (added on 2026-12-29)
    - `[5.13] shows the payin_id with a copy action`
    - `[5.14] "Crear otra orden" opens an empty form ready to use` (added on 2026-12-29)
    - `[5.3] BFF field errors appear on their controls and the first one gets focus`, including a
@@ -1144,6 +1145,9 @@ recover.
 - The result replaces the form, so the same order cannot be sent again by mistake. The spec defined no
   action to create another order, so the user approved criterion 5.14 on 2026-12-29. The focus goes to
   the page title, because the button that had it disappears.
+- At the user's request on 2026-12-29, after T23, 5.12 also asks for a link that opens the payment page.
+  `address-display` has a new `navigable` input, with its story, and Angular sanitizes the URL. It opens
+  another tab, so the merchant does not lose the `payin_id`, and sends no referrer.
 
 **Outcome:** Done on 2026-12-29. The 14 new tests failed before the code existed. `typecheck`, `test`
 and `lint` pass (138 frontend, 3 script, 124 BFF unit and 98 integration tests), and the production build works. The

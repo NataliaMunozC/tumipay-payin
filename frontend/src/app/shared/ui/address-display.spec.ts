@@ -12,7 +12,7 @@ const LABEL = 'Dirección de depósito';
 
 describe('AddressDisplay', () => {
   async function setup(
-    inputs: { value?: string; truncate?: boolean; explorerUrl?: string } = {},
+    inputs: { value?: string; truncate?: boolean; explorerUrl?: string; navigable?: boolean } = {},
     copySucceeds = true,
   ) {
     const copy = vi.fn((text: string) => text !== '' && copySucceeds);
@@ -63,6 +63,26 @@ describe('AddressDisplay', () => {
     await setup();
 
     expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('[5.12] a navigable value is a link to itself that opens another tab', async () => {
+    const url = 'http://localhost:4200/pay/test-link';
+    const { container, button, copy } = await setup({ value: url, navigable: true });
+
+    const link = screen.getByRole('link', { name: `${url} (abre otra pestaña)` });
+    expect(link.getAttribute('href')).toBe(url);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    await expectNoAxeViolations(container);
+
+    fireEvent.click(button);
+    expect(copy).toHaveBeenCalledExactlyOnceWith(url);
+  });
+
+  it('[5.12] a navigable value never runs code', async () => {
+    await setup({ value: 'javascript:alert(1)', navigable: true });
+
+    expect(screen.getByRole('link').getAttribute('href')).toMatch(/^unsafe:/);
   });
 
   it('[11.5] confirms the copy visibly and through a live region', async () => {
@@ -120,11 +140,12 @@ describe('AddressDisplay', () => {
     await vi.waitFor(() => expect(liveRegion()?.textContent).toBe(message));
   });
 
-  it('[12.2] has stories for full, truncated and with explorer link', () => {
+  it('[12.2] has stories for full, truncated, with explorer link and navigable', () => {
     expect(stories.default.component).toBe(AddressDisplay);
     expect(stories.Full.args?.truncate).toBeFalsy();
     expect(stories.Truncated.args?.truncate).toBe(true);
     expect(stories.WithExplorerLink.args?.explorerUrl).toMatch(/^https:/);
+    expect(stories.Navigable.args?.navigable).toBe(true);
   });
 
   it('[11.2] has no axe violations', async () => {
