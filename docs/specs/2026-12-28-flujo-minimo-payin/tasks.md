@@ -83,7 +83,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T1** — BFF workspace, database schema and root commands
 - [x] **T2** — Angular workspace and quality commands
 - [x] **T3** — OpenAPI contract and generated client
-- [ ] **T4** — `Payin` state transitions
+- [x] **T4** — `Payin` state transitions
 - [ ] **T5** — Asset catalog and creation validation
 - [ ] **T6** — Create each order exactly once
 - [ ] **T7** — Merchant session, XSRF and error format
@@ -379,7 +379,7 @@ with it. Two runs of `npm run api:generate` gave identical files. `typecheck`, `
 
 ### T4 — `Payin` state transitions
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 9.3–9.10 (domain half); design "Domain (`Payin`)"
 - **Depends on:** T1
 
@@ -406,7 +406,20 @@ the next version.
 
 **Decision log:**
 
-**Outcome:**
+- `Payin` holds only what the transitions use. T6 adds the rest of the order data.
+- `requiredConfirmations` is a field of `Payin`. It is not stored in `payins`, so the adapter that
+  loads an order takes it from the catalog (T5).
+- The observed transfer is a `Transaction` value inside `Payin`, with its confirmations, as in the
+  `transactions` table.
+- `Amount` rejects zero and negative values, and `ConfirmationsAdded` rejects counts below 1.
+- The domain does not compare the detected amount with the order amount, nor the detection time with
+  `expiresAt`. In this feature the simulator always sends the exact amount (9.5), and both cases are
+  out of scope. Feature 2 must add them before any other source of events exists: a different amount
+  goes to `ON_HOLD`, not to `CONFIRMED` (`docs/diagramas.md`).
+
+**Outcome:** Done on 2026-12-28. `PayinTest` failed against a stub `apply`, and its 41 cases pass
+with the implementation, including the 28 invalid state and event pairs. `npm run typecheck` and
+`npm test` pass.
 
 ### T5 — Asset catalog and creation validation
 

@@ -30,3 +30,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   `OUT_OF_RANGE` y `UNSUPPORTED_VALUE`.
 - **Se validó:** el test falló sin contrato y sus 4 casos pasan con él; generar dos veces da archivos
   idénticos; `typecheck`, `test` y `lint` en verde.
+
+### T4 — Transiciones de estado de `Payin` (2026-12-28)
+
+- **Generó:** el dominio en Java sin Spring (`Payin`, `PayinStatus`, `PayinEvent`, `Amount`,
+  `Transaction`, `InvalidTransitionException`) y `PayinTest`.
+- **Se corrigió:** en el test se quitó una copia repetida de la orden. Queda anotado que la feature 2
+  debe validar el monto y el vencimiento al detectar y confirmar.
+- **Se validó:** los tests fallaron con `apply` sin implementar y sus 41 casos pasan; `typecheck` y
+  `test` en verde.
