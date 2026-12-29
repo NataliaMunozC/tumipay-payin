@@ -95,7 +95,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T13** — `toMinorUnits`
 - [x] **T14** — Login page, session service and guard
 - [x] **T15** — Asset and network selection
-- [ ] **T16** — Order form fields and validation
+- [x] **T16** — Order form fields and validation
 - [ ] **T17** — `CreatePayinStore`
 - [ ] **T2b** — Storybook setup
 - [ ] **T18** — `address-display` and copy action
@@ -911,7 +911,7 @@ manual check in the browser.
 
 ### T16 — Order form fields and validation
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 3.2, 3.3, 3.4, 4.1–4.5, 4.7–4.11, 11.1, 11.2; design "Pages", "Creation request";
   `docs/design-system.md`
 - **Depends on:** T13, T15
@@ -946,7 +946,28 @@ field.
 
 **Decision log:**
 
-**Outcome:**
+- The fields are described in a list and rendered by one template loop, so label, hint, error and ARIA
+  attributes are written once. Control names are those of the contract, ready for the BFF
+  `field_errors` (T19).
+- Errors appear after the first submission attempt and then follow each change. Showing them on blur
+  would move the submit button while it is being clicked.
+- An empty amount shows its required message even without a pair, because 4.1 asks for it. Its format
+  and decimals are checked only when there is a pair.
+- The country is a list, so an invalid code cannot be entered. The 249 codes come from the same Java 21
+  function that the BFF uses; the names, from `Intl.DisplayNames`. After the user's review, the label is
+  "Código de país" and each option shows the code first (`CO - Colombia`), as IT-TEST-005 names it.
+- The expiration is a text input: a number input reports `abc` as empty, and it would be sent as
+  omitted.
+- Values made only of spaces count as empty, as in the BFF. Other values are sent as typed.
+- The browser does not check the 78-digit limit of the amount. The BFF does (`OUT_OF_RANGE`).
+- There is no error color token yet (T21), so errors use an icon, text, a thicker border and brand
+  colors.
+- jsdom does not turn Enter into a submission. The 11.1 test checks native controls, tab order and
+  `requestSubmit`; the real keyboard check stays in "Open items".
+
+**Outcome:** Done on 2026-12-29. `npm run typecheck`, `npm test` and `npm run lint` pass (105
+frontend tests, 3 script tests and the BFF suite), and the production build works. The new tests
+failed before the code existed. No manual check in the browser.
 
 ### T17 — `CreatePayinStore`
 

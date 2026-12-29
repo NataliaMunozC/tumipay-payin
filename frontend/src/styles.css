@@ -31,4 +31,16 @@
   .field {
     @apply w-full rounded-card border border-brand-600 bg-white px-4 py-3;
   }
+
+  .field[aria-invalid='true'] {
+    @apply border-2 border-brand-900;
+  }
+
+  .field-hint {
+    @apply mt-1 text-sm text-muted;
+  }
+
+  .field-error {
+    @apply mt-1 text-sm font-medium text-brand-900;
+  }
 }

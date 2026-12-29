@@ -137,3 +137,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se corrigió:** nada después de la primera implementación.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Sin
   prueba manual en el navegador.
+
+### T16 — Campos y validación del formulario (2026-12-29)
+
+- **Generó:** los 13 campos de la orden, sus validadores, la lista ISO de países, los mensajes
+  asociados a cada campo, el foco en el primer error y la salida `submitted`, con 42 tests nuevos.
+- **Se corrigió:** en la revisión de Natalia, el país mostraba solo el nombre; ahora muestra el código de
+  dos letras (`CO - Colombia`), como pide la prueba.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Sin
+  prueba manual en el navegador.
