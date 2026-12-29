@@ -107,3 +107,10 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   contra el BFF real. El stub ahora pide 5 confirmaciones, para que un número fijo no pase.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde;
   Checkpoint A hasta `SETTLED` y veredicto PASS.
+
+### T12 — Interceptores HTTP y mensajes de error (2026-12-29)
+
+- **Generó:** `traceInterceptor`, `errorInterceptor`, `ApiError`, los mensajes en español,
+  `provideHttpClient` y sus tests.
+- **Se corrigió:** nada después de la primera implementación.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde.

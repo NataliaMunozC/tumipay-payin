@@ -91,7 +91,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T9** — Payment view endpoint
 - [x] **T10** — Simulator endpoint and persisted transitions
 - [x] **T11** — Simulator script
-- [ ] **T12** — HTTP interceptors and error messages
+- [x] **T12** — HTTP interceptors and error messages
 - [ ] **T13** — `toMinorUnits`
 - [ ] **T14** — Login page, session service and guard
 - [ ] **T15** — Asset and network selection
@@ -752,7 +752,7 @@ confirmations) and Ethereum (12). Running it again gives `INVALID_TRANSITION` an
 
 ### T12 — HTTP interceptors and error messages
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 1.4 (browser half), 10.2, 10.4; design "HTTP interceptor and error handler"
 - **Depends on:** T3
 
@@ -780,7 +780,14 @@ with a clear Spanish message.
 
 **Decision log:**
 
-**Outcome:**
+- A failure that the BFF does not describe gets the code `UNKNOWN_ERROR`, outside the contract.
+- A 401 opens `/login` even when its body has another format. The route arrives in T14.
+- `ApiError` has no HTTP status; callers decide by `code`.
+- The design gives only some message texts. The others are new and the user reviews them.
+
+**Outcome:** Done on 2026-12-29. `npm run typecheck`, `npm test` and `npm run lint` pass (8 frontend
+tests, 3 script tests, 124 BFF unit tests and 98 integration tests). The new specs failed before the
+code existed.
 
 ### T13 — `toMinorUnits`
 
@@ -1384,7 +1391,8 @@ from the README.
 - **Wallet checksum:** 4.8 is implemented as `0x` followed by 40 hexadecimal characters. The EIP-55
   checksum is not verified.
 - **Text limits:** the spec sets no maximum length for the name, description, email or document number.
-- **ADRs and the frontend component diagram:** required by the test but not part of this spec.
+- **ADRs and the frontend component diagram:** required by the test but not part of this spec. The
+  diagram is drawn when Checkpoint C closes (approved 2026-12-29).
 - **Before `/verify-implementation`:** the agent files that expect port 3000 and `app/**/page.tsx`
   (`.claude/agents/generate-tests.md`, `.claude/skills/plan-test-cases`,
   `.claude/skills/verify-implementation`) must be adapted to Angular on port 4200, and `.mcp.json`
