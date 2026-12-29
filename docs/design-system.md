@@ -42,6 +42,8 @@ Por eso el botón principal usa `brand-900` sólido y no el degradado.
 | FAILED | `status-error` | `#991b1b` | `#fee2e2` | 6.80 |
  
 - El verde se reserva para SETTLED.
+- El fondo de cada token lleva el sufijo `-soft`; por ejemplo, `status-error-soft`.
+- `status-error` también se usa en los errores de los campos: el mensaje y el borde del campo inválido.
 - Siempre con ícono y texto. El mapeo completo está en `docs/diagramas.md`.
  
 ## Tipografía y forma

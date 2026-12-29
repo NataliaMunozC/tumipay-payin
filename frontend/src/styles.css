@@ -33,7 +33,7 @@
   }
 
   .field[aria-invalid='true'] {
-    @apply border-2 border-brand-900;
+    @apply border-2 border-status-error;
   }
 
   .field-hint {
@@ -41,6 +41,6 @@
   }
 
   .field-error {
-    @apply mt-1 text-sm font-medium text-brand-900;
+    @apply mt-1 text-sm font-medium text-status-error;
   }
 }

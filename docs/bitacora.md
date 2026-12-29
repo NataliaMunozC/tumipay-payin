@@ -193,3 +193,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se corrigió:** nada después de la primera implementación.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
   `build-storybook` en verde. Natalia revisó las 4 stories en el navegador.
+
+### T21 — Colores de estado y `status-badge` (2026-12-29)
+
+- **Generó:** los 6 colores de estado en `tokens.css`, el mapa protegido de los 8 estados, el componente
+  `StatusBadge` con sus 8 stories y 35 tests. Los errores de campo pasaron a `status-error`.
+- **Se corrigió:** un test de los íconos que renderizaba varias veces, algo que Angular no permite. Y el
+  conteo de tests del BFF en T2b, T18, T19 y T20, que omitía los 124 unitarios.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
+  `build-storybook` en verde. Natalia revisó las stories y los errores del formulario en el navegador.

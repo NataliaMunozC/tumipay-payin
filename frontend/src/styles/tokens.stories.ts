@@ -27,6 +27,18 @@ export const Tokens: StoryObj = {
         </section>
 
         <section>
+          <h2 class="text-2xl font-semibold text-brand-900">Colores de estado</h2>
+          <ul class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <li class="rounded-card bg-status-neutral-soft p-4 text-status-neutral">status-neutral</li>
+            <li class="rounded-card bg-status-waiting-soft p-4 text-status-waiting">status-waiting</li>
+            <li class="rounded-card bg-status-progress-soft p-4 text-status-progress">status-progress</li>
+            <li class="rounded-card bg-status-success-soft p-4 text-status-success">status-success</li>
+            <li class="rounded-card bg-status-warning-soft p-4 text-status-warning">status-warning</li>
+            <li class="rounded-card bg-status-error-soft p-4 text-status-error">status-error</li>
+          </ul>
+        </section>
+
+        <section>
           <h2 class="text-2xl font-semibold text-brand-900">Tipografía</h2>
           <p class="mt-4 font-normal">Poppins 400: interfaz</p>
           <p class="font-medium">Poppins 500: etiquetas y botones</p>

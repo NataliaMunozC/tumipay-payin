@@ -257,6 +257,9 @@ describe('CreatePayinForm', () => {
     for (const label of requiredLabels) {
       expect(errorOf(label), label).toBe(REQUIRED);
     }
+    // Color is never the only signal: each error also has its icon.
+    const icons = document.querySelectorAll('.field-error > [aria-hidden="true"]');
+    expect(icons.length).toBe(requiredLabels.length);
     for (const label of optionalLabels) {
       expect(errorOf(label), label).toBeNull();
     }

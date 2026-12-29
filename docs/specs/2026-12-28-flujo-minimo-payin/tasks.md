@@ -101,7 +101,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T18** — `address-display` and copy action
 - [x] **T19** — Order submission, result and BFF errors
 - [x] **T20** — Amount formatting and `amount-display`
-- [ ] **T21** — State tokens and `status-badge`
+- [x] **T21** — State tokens and `status-badge`
 - [ ] **T22** — `PaymentStore` polling
 - [ ] **T23** — Payment page: link and payment instructions
 - [ ] **T24a** — `confirmation-progress`
@@ -1049,8 +1049,8 @@ component can be documented in the task that creates it.
 - A spacing section was added at the user's request: the test asks for spacing tokens too.
 
 **Outcome:** Done on 2026-12-29. `build-storybook` failed because the script did not exist and
-passes now; `storybook` serves the story. `typecheck`, `test` and `lint` pass (113 frontend, 3 script
-and 98 BFF tests), and the application build contains no story. A temporary broken story made
+passes now; `storybook` serves the story. `typecheck`, `test` and `lint` pass (113 frontend, 3 script,
+124 BFF unit and 98 integration tests), and the application build contains no story. A temporary broken story made
 `typecheck` and `lint` fail. The user checked the story in the browser and confirmed the buttons,
 spacing, colors and the three Poppins weights.
 
@@ -1093,7 +1093,7 @@ and confirms the copy.
 - The tests replace the CDK clipboard, because jsdom cannot copy. The real copy needs a browser.
 
 **Outcome:** Done on 2026-12-29. The new spec failed before the code existed. `typecheck`, `test`,
-`lint` and `build-storybook` pass (124 frontend, 3 script and 98 BFF tests). The user checked the
+`lint` and `build-storybook` pass (124 frontend, 3 script, 124 BFF unit and 98 integration tests). The user checked the
 copy action of the 3 stories in the browser. No page uses the component until T19.
 
 ### T19 — Order submission, result and BFF errors
@@ -1146,7 +1146,7 @@ recover.
   the page title, because the button that had it disappears.
 
 **Outcome:** Done on 2026-12-29. The 14 new tests failed before the code existed. `typecheck`, `test`
-and `lint` pass (138 frontend, 3 script and 98 BFF tests), and the production build works. The
+and `lint` pass (138 frontend, 3 script, 124 BFF unit and 98 integration tests), and the production build works. The
 independent verification of Checkpoint B passed. It found that the 5.9 test did not notice the native
 `disabled`, because jsdom keeps the focus; an assertion was added. The user did the manual check and
 confirmed the message on the field. The 5.14 button came after both checks; the user then
@@ -1190,12 +1190,12 @@ documented component.
   directly.
 
 **Outcome:** Done on 2026-12-29. The new specs failed before the code existed. `typecheck`, `test`, `lint` and
-`build-storybook` pass (160 frontend, 3 script and 98 BFF tests), and `shared/money` never converts an
-amount to `number`. The user checked the 4 stories in the browser.
+`build-storybook` pass (160 frontend and 3 script tests, 124 BFF unit tests and 98 integration tests),
+and `shared/money` never converts an amount to `number`. The user checked the 4 stories in the browser.
 
 ### T21 — State tokens and `status-badge`
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 7.8, 7.11, 11.2 (contrast of state colors), 12.1, 12.2, 12.3; design "Shared
   components"; `docs/design-system.md`, `docs/diagramas.md`
 - **Depends on:** T2b, T3
@@ -1225,8 +1225,18 @@ color.
 
 - Approved by the user on 2026-12-29, before starting: field errors also use `status-error`, which was
   defined only for `FAILED`. Record this use in `docs/design-system.md`.
+- Each state color has two tokens: `status-<name>` for the text and `status-<name>-soft` for the
+  background. The values are those of `docs/design-system.md`.
+- The map also holds the message for the payer, which T24b shows. The badge shows only the label.
+- The `ON_HOLD` message has no reason, because the contract has no field for it (see "Open items").
+- The class names are written in full in the map, because Tailwind does not find built names.
+- The tests read the CSS files as text, with the `loader` import attribute of Angular. jsdom does not
+  apply Tailwind, so the contrast is calculated from the tokens.
+- The `Foundations/Tokens` story also shows the state colors.
 
-**Outcome:**
+**Outcome:** Done on 2026-12-29. The new spec failed before the code existed. `typecheck`, `test`, `lint` and
+`build-storybook` pass (195 frontend and 3 script tests, 124 BFF unit tests and 98 integration tests).
+The user checked the 8 stories and the field errors in the browser.
 
 ### T22 — `PaymentStore` polling
 
