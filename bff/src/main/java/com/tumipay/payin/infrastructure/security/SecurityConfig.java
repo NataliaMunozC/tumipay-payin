@@ -31,7 +31,8 @@ class SecurityConfig {
             .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
             .requestMatchers(HttpMethod.POST, "/api/session").permitAll()
             // The link token is the only credential, and it only reads.
-            .requestMatchers(HttpMethod.GET, "/api/pay/{token}").permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/pay/{token}", "/api/pay/{token}/events")
+            .permitAll()
             .anyRequest().authenticated())
         .csrf(csrf -> csrf.spa())
         // The path of a payment link holds its token, which must not travel to other sites.

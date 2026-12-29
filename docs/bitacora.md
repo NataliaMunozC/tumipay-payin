@@ -289,3 +289,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   vigente. Un evento que no cambia la orden ya no se guarda.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Cinco errores
   introducidos a propósito en una copia fueron detectados. La base local se recreó con aprobación de Natalia.
+
+### T4 — Canal en tiempo real (2026-12-29)
+
+- **Generó:** el canal SSE con su latido, la publicación después del commit, la vista con el motivo de
+  `ON_HOLD`, el aviso de reorg y la URI del QR, los exploradores de las redes de prueba y sus tests.
+- **Se corrigió:** el test de un cambio revertido no provocaba el error en la base, porque la fila de prueba
+  tenía el mismo estado que el cambio. La primera prueba de Ctrl+C no llegó al BFF y se repitió.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Cinco errores
+  introducidos a propósito en dos copias fueron detectados. Con `curl` se leyó el canal por el proxy de
+  Angular, y el BFF se apagó en 2,3 segundos con un canal abierto.

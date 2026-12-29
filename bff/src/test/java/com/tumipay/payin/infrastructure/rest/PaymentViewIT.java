@@ -149,8 +149,8 @@ class PaymentViewIT {
   }
 
   @ParameterizedTest
-  @CsvSource({"ETHEREUM, https://etherscan.io", "POLYGON, https://polygonscan.com"})
-  @DisplayName("[7.9] explorer_url points to the explorer of the order's network")
+  @CsvSource({"ETHEREUM, https://sepolia.etherscan.io", "POLYGON, https://amoy.polygonscan.com"})
+  @DisplayName("[7.9] [F2 8.2] explorer_url points to the test explorer of the order's network")
   void linksToTheExplorerOfTheNetwork(String network, String explorer) throws Exception {
     CreateResult order = createOrder(network);
     detectTransaction(order);

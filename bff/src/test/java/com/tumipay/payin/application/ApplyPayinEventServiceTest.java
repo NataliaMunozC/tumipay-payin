@@ -1,10 +1,13 @@
 package com.tumipay.payin.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.tumipay.payin.domain.Amount;
@@ -15,11 +18,14 @@ import java.math.BigInteger;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class ApplyPayinEventServiceTest {
 
@@ -28,15 +34,37 @@ class ApplyPayinEventServiceTest {
       new PayinEvent.PaymentDetected("0xhash", 100L, "0xpayer", BigInteger.TEN);
 
   private final PayinRepository payins = mock(PayinRepository.class);
+  private final PaymentUpdates updates = mock(PaymentUpdates.class);
+
+  /** Fails after the work, as a database that rejects the commit. */
+  private boolean commitFails;
+
   private final TransactionRunner transactions =
       new TransactionRunner() {
         @Override
         public <T> T run(Supplier<T> work) {
-          return work.get();
+          T result = work.get();
+          verifyNoInteractions(updates); // Whatever is published, is published after the commit.
+          if (commitFails) {
+            throw new IllegalStateException("commit failed");
+          }
+          return result;
         }
       };
+  private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
   private final ApplyPayinEventService service =
-      new ApplyPayinEventService(payins, transactions, Clock.fixed(NOW, ZoneOffset.UTC));
+      new ApplyPayinEventService(
+          payins,
+          transactions,
+          new PaymentViews(
+              new AssetCatalog(
+                  List.of(new Asset("USDC", List.of(new AssetNetwork("POLYGON", 6, 5))))),
+              new BlockExplorers(Map.of("POLYGON", "https://explorer.example")),
+              new PaymentUris(
+                  Map.of("POLYGON", 80002L), Map.of("USDC", Map.of("POLYGON", "0xcontract"))),
+              clock),
+          updates,
+          clock);
 
   private Payin stored(Payin payin) {
     when(payins.findForUpdate(payin.id())).thenReturn(Optional.of(payin));
@@ -78,5 +106,29 @@ class ApplyPayinEventServiceTest {
 
     assertThat(service.apply(detected.id(), DETECT)).isSameAs(detected);
     verify(payins, never()).save(any());
+    verifyNoInteractions(updates);
+  }
+
+  @Test
+  @DisplayName("[F2 5.4] publishes the new view to the link of the order, after the commit")
+  void publishesAfterTheCommit() {
+    service.apply(stored(awaitingPayment()).id(), DETECT);
+
+    ArgumentCaptor<PaymentView> view = ArgumentCaptor.forClass(PaymentView.class);
+    verify(updates).publish(eq("token"), view.capture());
+    assertThat(view.getValue().status()).isEqualTo(PayinStatus.DETECTED);
+    assertThat(view.getValue().version()).isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("[F2 5.5] publishes nothing if the commit fails")
+  void publishesNothingIfTheCommitFails() {
+    commitFails = true;
+    UUID id = stored(awaitingPayment()).id();
+
+    assertThatThrownBy(() -> service.apply(id, DETECT)).hasMessage("commit failed");
+
+    verify(payins).save(any());
+    verifyNoInteractions(updates);
   }
 }

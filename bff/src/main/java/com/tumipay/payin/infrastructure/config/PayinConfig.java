@@ -12,6 +12,9 @@ import com.tumipay.payin.application.GetPaymentView;
 import com.tumipay.payin.application.GetPaymentViewService;
 import com.tumipay.payin.application.IdempotencyStore;
 import com.tumipay.payin.application.PayinRepository;
+import com.tumipay.payin.application.PaymentUpdates;
+import com.tumipay.payin.application.PaymentUris;
+import com.tumipay.payin.application.PaymentViews;
 import com.tumipay.payin.application.ReferenceGenerator;
 import com.tumipay.payin.application.TokenGenerator;
 import com.tumipay.payin.application.TransactionRunner;
@@ -30,8 +33,12 @@ public class PayinConfig {
 
   @Bean
   ApplyPayinEvent applyPayinEvent(
-      PayinRepository payins, TransactionRunner transactions, Clock clock) {
-    return new ApplyPayinEventService(payins, transactions, clock);
+      PayinRepository payins,
+      TransactionRunner transactions,
+      PaymentViews views,
+      PaymentUpdates updates,
+      Clock clock) {
+    return new ApplyPayinEventService(payins, transactions, views, updates, clock);
   }
 
   @Bean
@@ -40,9 +47,14 @@ public class PayinConfig {
   }
 
   @Bean
-  GetPaymentView getPaymentView(
-      PayinRepository payins, AssetCatalog catalog, BlockExplorers explorers, Clock clock) {
-    return new GetPaymentViewService(payins, catalog, explorers, clock);
+  PaymentViews paymentViews(
+      AssetCatalog catalog, BlockExplorers explorers, PaymentUris uris, Clock clock) {
+    return new PaymentViews(catalog, explorers, uris, clock);
+  }
+
+  @Bean
+  GetPaymentView getPaymentView(PayinRepository payins, PaymentViews views) {
+    return new GetPaymentViewService(payins, views);
   }
 
   @Bean

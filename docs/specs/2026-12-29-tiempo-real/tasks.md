@@ -23,7 +23,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
 - [x] **T1** — Contract
 - [x] **T2** — Domain: amounts, expiration, reorg and duplicates
 - [x] **T3** — Persistence and expiration job
-- [ ] **T4** — SSE channel
+- [x] **T4** — SSE channel
 - [ ] **T5** — Simulator and script scenarios
 - [ ] **T6** — `PaymentStore` with reconnection
 - [ ] **T7** — States and notices on the payment page
@@ -163,7 +163,7 @@ the user's approval.
 
 ### T4 — SSE channel
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 3.6, 3.9, 5.1–5.9, 8.1, 8.2, 9.1, 11.4; design "Real-time channel (BFF)"
 - **Depends on:** T1, T3
 
@@ -183,7 +183,20 @@ the user's approval.
 
 **Decision log:**
 
-**Outcome:**
+- The channel lives next to `PaymentController`, because both send the same `PaymentResponse`, now in its
+  own file.
+- The disconnection test is in `PaymentChannelDisconnectIT`, apart from `PaymentChannelIT`: the short
+  heartbeat needs its own Spring context.
+- Messages of one channel are sent in separate threads, so two close changes may arrive in the wrong
+  order. The version rule of the page (6.3) covers it.
+- `payin.channel.heartbeat` sets the interval. One timer serves all the channels, so the first heartbeat
+  of each one arrives after 15 seconds or less.
+- When the BFF stops with a channel open, Spring logs two warnings. They do not include the token.
+
+**Outcome:** Done on 2026-12-29. The tests did not compile before the code existed. `typecheck`, `test` and
+`lint` pass (286 frontend and 3 script tests, 182 BFF unit tests and 113 integration tests). Five faults
+introduced in two copies were detected. `curl -N` through the Angular proxy received the views and the
+heartbeats, and Ctrl+C stopped the BFF in 2.3 seconds with a channel open.
 
 ### T5 — Simulator and script scenarios
 

@@ -6,6 +6,9 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/payin}
     username: ${DB_USERNAME:payin}
     password: ${DB_PASSWORD:payin}
+  lifecycle:
+    # An open real-time channel never ends by itself; by default the BFF would wait 30 seconds for it.
+    timeout-per-shutdown-phase: 2s
   sql:
     init:
       # By default Spring runs schema.sql only on embedded databases.
@@ -14,6 +17,9 @@ spring:
 payin:
   # Origin of the frontend, used to build the payment links.
   public-base-url: http://localhost:4200
+  channel:
+    # The page gives up after 35 seconds of silence: two heartbeats fit in that time.
+    heartbeat: 15s
 
 management:
   otlp:
