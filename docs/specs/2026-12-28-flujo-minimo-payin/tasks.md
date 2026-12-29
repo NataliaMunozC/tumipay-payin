@@ -98,7 +98,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T16** — Order form fields and validation
 - [x] **T17** — `CreatePayinStore`
 - [x] **T2b** — Storybook setup
-- [ ] **T18** — `address-display` and copy action
+- [x] **T18** — `address-display` and copy action
 - [ ] **T19** — Order submission, result and BFF errors
 - [ ] **T20** — Amount formatting and `amount-display`
 - [ ] **T21** — State tokens and `status-badge`
@@ -1007,7 +1007,7 @@ its tests detected 5 versions with deliberate errors. The page does not use the 
 
 ### T2b — Storybook setup
 
-- **Status:** `[x]`
+- **Status:** `[~]`
 - **Traces to:** 12.2 (setup only; no criterion is proven here); design "Shared components
   (`shared/ui`)", "Testing strategy" (Storybook)
 - **Depends on:** T2
@@ -1045,17 +1045,15 @@ component can be documented in the task that creates it.
 - Storybook telemetry is disabled.
 - `npm audit` reports 14 vulnerabilities in development tools and none in production dependencies.
 - The story writes each Tailwind class in full, because Tailwind does not detect built names.
-- A spacing section was added at the user's request: the test asks for spacing tokens too.
 
-**Outcome:** Done on 2026-12-29. `build-storybook` failed because the script did not exist and
+**Outcome:** In progress on 2026-12-29. `build-storybook` failed because the script did not exist and
 passes now; `storybook` serves the story. `typecheck`, `test` and `lint` pass (113 frontend, 3 script
 and 98 BFF tests), and the application build contains no story. A temporary broken story made
-`typecheck` and `lint` fail. The user checked the story in the browser and confirmed the buttons,
-spacing, colors and the three Poppins weights.
+`typecheck` and `lint` fail. Pending: visual check of colors, font and spacing in the browser.
 
 ### T18 — `address-display` and copy action
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 7.9 (component half), 11.5, 12.1, 12.2; design "Shared components (`shared/ui`)"
 - **Depends on:** T2, T2b
 
@@ -1081,7 +1079,19 @@ and confirms the copy.
 
 **Decision log:**
 
-**Outcome:**
+- `@angular/cdk` 22.3.5 was installed; the stack already approves it.
+- A truncated value shows its first 6 and last 4 characters, hidden from screen readers, which get the
+  full value from an `sr-only` text. A value that is already short stays whole.
+- The confirmation reads "Copiado: <label>" to screen readers, so it says which value was copied. The
+  visible one disappears after 3 seconds, or at once if the value changes. A failure message stays,
+  because it asks the person to act.
+- `explorerUrl` accepts `null`, as `explorer_url` does in the contract. The link opens another tab and
+  its text says so.
+- The tests replace the CDK clipboard, because jsdom cannot copy. The real copy needs a browser.
+
+**Outcome:** Done on 2026-12-29. The new spec failed before the code existed. `typecheck`, `test`,
+`lint` and `build-storybook` pass (124 frontend, 3 script and 98 BFF tests). The user checked the
+copy action of the 3 stories in the browser. No page uses the component until T19.
 
 ### T19 — Order submission, result and BFF errors
 

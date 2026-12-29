@@ -165,3 +165,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** `build-storybook` falló antes de implementar; `typecheck`, `test`, `lint` y
   `build-storybook` en verde. Natalia revisó la story en el navegador: botones, espaciado,
   colores y los tres pesos de Poppins.
+
+### T18 — `address-display` y acción de copiar (2026-12-29)
+
+- **Generó:** `AddressDisplay`, el botón interno `CopyButton` sobre Angular CDK, sus 3 stories y 11
+  tests. Se instaló `@angular/cdk`, ya aprobado en el stack.
+- **Se corrigió:** nada después de la primera implementación.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
+  `build-storybook` en verde. Natalia probó la copia de las 3 stories
+  en el navegador.
