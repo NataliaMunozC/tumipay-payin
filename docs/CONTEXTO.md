@@ -106,7 +106,7 @@ Aprobadas el 28 de diciembre de 2026. Se declaran en el README.
  
 ## Estado
  
-- [x] Diagramas de estados, flujo, contexto y contenedores (`docs/diagramas.md`)
+- [x] Diagramas de estados, flujo, contexto, contenedores y componentes frontend (`docs/diagramas.md`)
 - [x] Aprobar suposiciones
 - [ ] `toMinorUnits` y sus tests
 - [ ] Spec, OpenAPI y contrato de eventos
@@ -115,5 +115,5 @@ Aprobadas el 28 de diciembre de 2026. Se declaran en el README.
 - [ ] Casos difíciles: duplicados, desorden, reorg, expiración, reconexión
 - [ ] Consola
 - [ ] Storybook, accesibilidad, E2E, observabilidad
-- [ ] ADR, diagrama de componentes frontend, README, video
+- [ ] ADR, README, video
  

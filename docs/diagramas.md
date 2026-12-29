@@ -158,7 +158,75 @@ flowchart TB
  
 ## 5. Componentes frontend
  
-Pendiente: se dibuja cuando exista el esqueleto de Angular.
+Estado al cerrar el Checkpoint C de la feature 1. Las flechas van de quien usa a quien es usado.
+ 
+```mermaid
+flowchart TB
+    rutas["<b>Rutas</b><br/>[app.routes.ts]<br/>Carga diferida con loadComponent"]
+ 
+    subgraph features["features: presentación y estado de cada pantalla"]
+        login["<b>LoginPage</b><br/>[Página]<br/>/login"]
+        crear["<b>CreatePayinPage</b><br/>[Página]<br/>/payins/new"]
+        form["<b>CreatePayinForm</b><br/>[Componente]<br/>Campos y validación"]
+        crearStore["<b>CreatePayinStore</b><br/>[Servicio con Signals]<br/>Envío e Idempotency-Key"]
+        pago["<b>PaymentPage</b><br/>[Página pública]<br/>/pay/:token"]
+        pagoStore["<b>PaymentStore</b><br/>[Servicio con Signals]<br/>Polling y descarte por versión"]
+    end
+ 
+    subgraph shared["shared: piezas reutilizables, sin acceso al BFF"]
+        ui["<b>shared/ui</b><br/>[Componentes]<br/>StatusBadge, AmountDisplay,<br/>AddressDisplay, ConfirmationProgress"]
+        money["<b>shared/money</b><br/>[Funciones]<br/>toMinorUnits, formatMinorUnits"]
+    end
+ 
+    subgraph core["core: servicios transversales"]
+        guard["<b>sessionGuard</b><br/>[Guard]<br/>Exige sesión del comercio"]
+        sesion["<b>SessionService</b><br/>[Servicio global]<br/>Comercio con sesión"]
+        catalogo["<b>CatalogService</b><br/>[Servicio]<br/>Activos, redes y decimales"]
+        interceptores["<b>Interceptores HTTP</b><br/>[Funciones]<br/>traceparent y errores"]
+    end
+ 
+    subgraph datos["data-access: acceso a datos"]
+        api["<b>Cliente de la API</b><br/>[Generado desde openapi.yaml]<br/>Tipos y servicios"]
+    end
+ 
+    bff["<b>BFF</b><br/>[Spring Boot]<br/>API REST"]
+ 
+    rutas --> login
+    rutas --> guard
+    guard -->|Con sesión| crear
+    rutas -->|Sin sesión| pago
+    guard --> sesion
+    login --> sesion
+    crear --> sesion
+    crear --> form
+    crear --> crearStore
+    crear --> ui
+    form --> catalogo
+    form --> money
+    pago --> pagoStore
+    pago --> ui
+    ui --> money
+    sesion --> api
+    catalogo --> api
+    crearStore --> api
+    pagoStore --> api
+    api -->|HttpClient| interceptores
+    interceptores -->|"/api, por el proxy de desarrollo"| bff
+ 
+    classDef pagina fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+    classDef servicio fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff
+    classDef apoyo fill:#e9e6f6,stroke:#3d0f72,color:#3d0f72
+    classDef externo fill:#e5e7eb,stroke:#374151,color:#111827
+    class login,crear,form,pago pagina
+    class crearStore,pagoStore,sesion,catalogo servicio
+    class rutas,guard,interceptores,ui,money,api apoyo
+    class bff externo
+```
+ 
+- **Datos en un solo sentido:** el cliente recibe la respuesta, el servicio la expone como signal de solo lectura y la página la muestra. Ninguna página llama al cliente de la API.
+- **Vida de los servicios:** `SessionService` es global. `PaymentStore`, `CreatePayinStore` y `CatalogService` se proveen en su componente y se destruyen con él; así se detiene el polling al salir.
+- **Omitido para que se lea:** los mensajes de error de `core`, que usan las páginas y el formulario, y los tipos generados, que usan todas las capas.
+- **Pendiente:** el canal SSE (feature 2) y las pantallas de la consola (feature 3).
  
 ## Suposiciones
  

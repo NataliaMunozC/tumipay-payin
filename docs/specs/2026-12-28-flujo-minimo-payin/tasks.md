@@ -1583,8 +1583,8 @@ from the README.
 - **Wallet checksum:** 4.8 is implemented as `0x` followed by 40 hexadecimal characters. The EIP-55
   checksum is not verified.
 - **Text limits:** the spec sets no maximum length for the name, description, email or document number.
-- **ADRs and the frontend component diagram:** required by the test but not part of this spec. The
-  diagram is drawn when Checkpoint C closes (approved 2026-12-29).
+- **ADRs:** required by the test but not part of this spec. The frontend component diagram, also
+  outside this spec, was drawn in `docs/diagramas.md` when Checkpoint C closed (2026-12-29).
 - **Before `/verify-implementation`:** the agent files that expect port 3000 and `app/**/page.tsx`
   (`.claude/agents/generate-tests.md`, `.claude/skills/plan-test-cases`,
   `.claude/skills/verify-implementation`) must be adapted to Angular on port 4200, and `.mcp.json`
