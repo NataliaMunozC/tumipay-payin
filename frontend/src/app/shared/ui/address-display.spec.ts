@@ -1,5 +1,6 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { fireEvent, render, screen } from '@testing-library/angular';
+import globalCss from '../../../styles.css' with { loader: 'text' };
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { AddressDisplay } from './address-display';
 import * as stories from './address-display.stories';
@@ -73,6 +74,15 @@ describe('AddressDisplay', () => {
     expect(copy).toHaveBeenCalledExactlyOnceWith(VALUE);
     expect(await screen.findByText('Copiado')).toBeTruthy();
     await vi.waitFor(() => expect(liveRegion()?.textContent).toBe(`Copiado: ${LABEL}`));
+  });
+
+  // jsdom does not apply the global styles. LiveAnnouncer sets the class but does not load its CSS.
+  it('[11.5] the live region is hidden from view by the styles of the CDK', async () => {
+    const { button } = await setup();
+    fireEvent.click(button);
+
+    await vi.waitFor(() => expect(liveRegion()?.classList).toContain('cdk-visually-hidden'));
+    expect(globalCss).toContain("@import '@angular/cdk/a11y-prebuilt.css';");
   });
 
   it('[11.5] removes the visible confirmation after a few seconds', async () => {

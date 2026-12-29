@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Hides the live region that announces copies. LiveAnnouncer does not load this style itself. */
+@import '@angular/cdk/a11y-prebuilt.css';
 @import './styles/tokens.css';
 
 @layer base {
