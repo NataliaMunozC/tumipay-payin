@@ -12,5 +12,10 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/create-payin/create-payin.page').then((m) => m.CreatePayinPage),
   },
+  {
+    // Public: the link itself gives read-only access, without a session.
+    path: 'pay/:token',
+    loadComponent: () => import('./features/payment/payment.page').then((m) => m.PaymentPage),
+  },
   { path: '', pathMatch: 'full', redirectTo: 'payins/new' },
 ];

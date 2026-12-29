@@ -211,3 +211,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   era correcto.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde, y
   veredicto PASS. Sin prueba en el navegador, porque aún no tiene interfaz.
+
+### T23 — Página de pago: enlace e instrucciones (2026-12-29)
+
+- **Generó:** la ruta pública `/pay/:token` y `PaymentPage`, con la carga, el enlace inválido, los datos
+  para pagar, el aviso de entorno de prueba y la etiqueta `no-referrer`, y sus 18 tests.
+- **Se corrigió:** un test que esperaba coma decimal, cuando el formato aprobado usa punto. Además,
+  Natalia vio en pantalla el aviso de copia para lectores de pantalla, que debía estar oculto: era un
+  defecto de T18, y se corrigió con su propio test y commit.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Natalia
+  revisó la página a 320 px y aprobó el texto de la advertencia sobre la red y el activo.

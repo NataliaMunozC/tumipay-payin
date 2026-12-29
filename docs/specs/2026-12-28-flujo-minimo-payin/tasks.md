@@ -103,7 +103,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T20** — Amount formatting and `amount-display`
 - [x] **T21** — State tokens and `status-badge`
 - [x] **T22** — `PaymentStore` polling
-- [ ] **T23** — Payment page: link and payment instructions
+- [x] **T23** — Payment page: link and payment instructions
 - [ ] **T24a** — `confirmation-progress`
 - [ ] **T24b** — Payment page: confirmations and outcome states
 
@@ -1282,7 +1282,7 @@ T23 provides the store in the page.
 
 ### T23 — Payment page: link and payment instructions
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 6.2, 6.3, 6.4, 6.6 (browser half), 7.1–7.4, 7.12, 11.1, 11.2, 11.6; design "Pages";
   `docs/design-system.md`
 - **Depends on:** T18, T20, T21, T22
@@ -1313,7 +1313,23 @@ T23 provides the store in the page.
 
 **Decision log:**
 
-**Outcome:**
+- The badge, its message and the reference are shown for every state, because they come from the
+  protected map. T24b adds the content that belongs to each of the other 6 states.
+- The address is shown only in `AWAITING_PAYMENT`, even if a response carries one in another state.
+- The spec does not fix the wording of the 7.4 warning: "Envía solo USDC por la red ETHEREUM. Si usas
+  otra red u otro activo, puedes perder los fondos." Approved by the user on 2026-12-29.
+- The page watches the token of the route, because the router reuses the page when only the token
+  changes.
+- The tests open the link through the real routes, so a guard on `/pay/:token` would make them fail.
+- If the first request fails, the page keeps the loading text and polling goes on. Its warning is T25.
+- The manual check found a defect of T18: the text of `LiveAnnouncer` was visible, because the service
+  does not load the CSS of its class. `styles.css` now imports `a11y-prebuilt.css` of the CDK. It has
+  its own test and commit (`1580cbe`).
+
+**Outcome:** Done on 2026-12-29. The new spec failed before the code existed. `typecheck`, `test` and
+`lint` pass (230 frontend and 3 script tests, 124 BFF unit tests and 98 integration tests). The served
+page has `Referrer-Policy: no-referrer`. The user checked the page at 320 px and the 7.4 warning in the
+browser. The e2e loop still has to confirm 11.6.
 
 ### T24a — `confirmation-progress`
 
