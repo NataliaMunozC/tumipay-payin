@@ -96,7 +96,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T14** — Login page, session service and guard
 - [x] **T15** — Asset and network selection
 - [x] **T16** — Order form fields and validation
-- [ ] **T17** — `CreatePayinStore`
+- [x] **T17** — `CreatePayinStore`
 - [ ] **T2b** — Storybook setup
 - [ ] **T18** — `address-display` and copy action
 - [ ] **T19** — Order submission, result and BFF errors
@@ -971,7 +971,7 @@ failed before the code existed. No manual check in the browser.
 
 ### T17 — `CreatePayinStore`
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 5.9, 5.10, 5.11, 10.3; design "Frontend services"
 - **Depends on:** T12
 
@@ -992,7 +992,18 @@ failed before the code existed. No manual check in the browser.
 
 **Decision log:**
 
-**Outcome:**
+- The key is chosen inside `exhaustMap`, so an ignored submission cannot replace the key of the request
+  in progress. An extra test covers it.
+- The key is discarded only when an order is created. Every failure keeps it, because a lost response
+  may hide an order that the BFF did create.
+- Only the last attempt is remembered, as in the design. Changing the data and then restoring it uses a
+  third key; if the first attempt had created the order, the BFF answers `DUPLICATE_CLIENT_ORDER_ID`.
+- The comparison uses `JSON.stringify`, which depends on field order. The form always builds the
+  request in the same order.
+
+**Outcome:** Done on 2026-12-29. `npm run typecheck`, `npm test` and `npm run lint` pass (113
+frontend tests, 3 script tests and the BFF suite). The new spec failed before the code existed, and
+its tests detected 5 versions with deliberate errors. The page does not use the store until T19.
 
 ### T2b — Storybook setup
 

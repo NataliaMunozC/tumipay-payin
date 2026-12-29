@@ -146,3 +146,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   dos letras (`CO - Colombia`), como pide la prueba.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Sin
   prueba manual en el navegador.
+
+### T17 — `CreatePayinStore` (2026-12-29)
+
+- **Generó:** `CreatePayinStore`, con un envío a la vez y la misma `Idempotency-Key` en los reintentos, y
+  sus 8 tests.
+- **Se corrigió:** un campo mal nombrado en los datos de prueba (`full_name` en vez de `name`); lo
+  detectó el compilador.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde, y los
+  tests detectaron 5 variantes con errores a propósito.
