@@ -65,7 +65,7 @@ ADR obligatorios según la prueba: estado y datos remotos, detección de cambios
  
 1. **Base y flujo mínimo (`flujo-minimo-payin`):** estructura, contrato, sesión simulada, creación de orden, página de pago con polling y simulador de pago exacto hasta SETTLED.
 2. **Tiempo real y casos difíciles:** duplicados, desorden, reorg, expiración y cuenta regresiva, SSE con reconexión, ON_HOLD, QR y contenido de la página para EXPIRED, ON_HOLD y FAILED.
-3. **Consola:** listado, filtros, detalle, excepciones y saldos.
+3. **Consola:** listado, filtros, detalle, excepciones y saldos. El encabezado con "Cerrar sesión" (ícono en móvil, texto desde 640 px), hoy en `create-payin.page.ts`, pasa a un layout común con `<router-outlet>` para todas las pantallas de la consola.
 4. **Cierre de calidad:** Web Vitals, revisión final de accesibilidad y seguridad, y documentos pendientes.
  
 La calidad no espera a la feature 4: Storybook, axe, `ErrorHandler` global y `traceparent` empiezan en la feature 1, y cada componente compartido se documenta al crearlo.

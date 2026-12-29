@@ -24,17 +24,30 @@ import { CreatePayinStore } from './create-payin.store';
   providers: [CreatePayinStore],
   template: `
     <div class="mx-auto max-w-2xl p-6">
-      <header class="flex flex-wrap items-center justify-between gap-4">
+      <header class="flex items-center justify-between gap-4">
         <h1 #title tabindex="-1" class="text-2xl font-semibold text-brand-900">
           Nueva orden de cobro
         </h1>
         <button
           type="button"
-          class="btn-primary"
+          class="btn-primary shrink-0 max-sm:bg-transparent max-sm:p-2.5 max-sm:text-brand-900 max-sm:hover:bg-brand-100"
           [attr.aria-disabled]="pending()"
           (click)="logout$.next()"
         >
-          Cerrar sesión
+          <!-- On phones only the icon is seen; the text still names the button. -->
+          <svg
+            class="size-6 sm:hidden"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+          </svg>
+          <span class="max-sm:sr-only">Cerrar sesión</span>
         </button>
       </header>
       @if (error(); as message) {

@@ -57,6 +57,13 @@ describe('CreatePayinPage', () => {
     expectLogout();
   });
 
+  it('[11.2] the icon that replaces the logout text on phones is decorative', async () => {
+    // Found by its name: the text stays for screen readers when the icon is what is seen.
+    const { button } = await setup();
+
+    expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('[11.2] has no axe violations', async () => {
     const { container } = await setup();
 
