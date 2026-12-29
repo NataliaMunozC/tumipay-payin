@@ -9,6 +9,12 @@ import { SimulatorEventType } from './simulator-event-type';
 export const SIMULATOR_EVENT_TYPE: SimulatorEventType[] = [
   'ASSIGN_ADDRESS',
   'DETECT_PAYMENT',
+  'REPEAT_PAYMENT',
   'ADD_CONFIRMATIONS',
-  'SETTLE'
+  'SETTLE',
+  'EXPIRE',
+  'REORG',
+  'FAIL',
+  'REPEAT_UPDATE',
+  'REPEAT_PREVIOUS_UPDATE'
 ];

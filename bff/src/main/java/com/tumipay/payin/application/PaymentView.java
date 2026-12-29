@@ -1,5 +1,6 @@
 package com.tumipay.payin.application;
 
+import com.tumipay.payin.domain.HoldReason;
 import com.tumipay.payin.domain.PayinStatus;
 import java.math.BigInteger;
 import java.time.Instant;
@@ -20,4 +21,7 @@ public record PaymentView(
     String txHash,
     String explorerUrl,
     Instant expiresAt,
-    Instant serverTime) {}
+    Instant serverTime,
+    String paymentUri,
+    HoldReason holdReason,
+    boolean reorgDetected) {}

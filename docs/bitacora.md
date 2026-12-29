@@ -250,3 +250,24 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** los tests del contenido nuevo fallaron antes de implementar; `typecheck`, `test` y `lint`
   en verde, y veredicto PASS. Natalia siguió una orden hasta "Pago completado" en el navegador y revisó la
   página a 320 px.
+
+## Feature 2: tiempo real y casos difíciles (`tiempo-real`)
+
+### Especificación (2026-12-29)
+
+- **Generó:** `requirements.md`, `design.md`, `tasks.md` y el ADR de tiempo real, a partir del diseño
+  aprobado en el brainstorming.
+- **Se corrigió:** Natalia sacó Stellar del alcance, quitó una petición redundante al reconectar y pidió el
+  canal sin timeout y el apagado en 2 segundos. La herramienta `Workflow` no estaba disponible, así que se
+  siguieron a mano los pasos de `converge-tasks`: 8 agentes `planner` encontraron, entre otros, que T1 dejaba
+  los tests en rojo y que los del QR pasaban sin probar nada.
+- **Se validó:** cada criterio tiene tarea, y Natalia aprobó los tres documentos.
+
+### T1 — Contrato (2026-12-29)
+
+- **Generó:** la ruta del canal, los campos nuevos y los eventos del simulador en `openapi.yaml`,
+  `contracts/events.md`, los tipos de TypeScript y los campos en el BFF, vacíos hasta T4.
+- **Se corrigió:** el agente empezó T1 sin la aprobación explícita de Natalia; ella decidió después conservar
+  el código.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. En la primera
+  corrida, 3 tests del frontend agotaron su tiempo al correr junto con los del BFF; solos, pasaron.

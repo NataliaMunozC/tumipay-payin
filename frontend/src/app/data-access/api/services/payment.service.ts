@@ -13,6 +13,8 @@ import { StrictHttpResponse } from '../strict-http-response';
 import { getPayment } from '../fn/payment/get-payment';
 import { GetPayment$Params } from '../fn/payment/get-payment';
 import { PaymentView } from '../models/payment-view';
+import { streamPayment } from '../fn/payment/stream-payment';
+import { StreamPayment$Params } from '../fn/payment/stream-payment';
 
 @Injectable({ providedIn: 'root' })
 export class PaymentService extends BaseService {
@@ -52,6 +54,41 @@ export class PaymentService extends BaseService {
     const resp = this.getPayment$Response(params, context);
     return resp.pipe(
       map((r: StrictHttpResponse<PaymentView>): PaymentView => r.body)
+    );
+  }
+
+  /** Path part for operation `streamPayment()` */
+  static readonly StreamPaymentPath = '/api/pay/{token}/events';
+
+  /**
+   * Public real-time channel of an order (Server-Sent Events).
+   *
+   * Sends the current view when it opens and after each change, and a heartbeat every 15 seconds. The messages are described in `contracts/events.md`. Browsers read it with `EventSource`, which cannot send `traceparent`; the generated client is not used for this route.
+   *
+   * This method provides access to the full `HttpResponse`, allowing access to response headers.
+   * To access only the response body, use `streamPayment()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  streamPayment$Response(params: StreamPayment$Params, context?: HttpContext): Observable<StrictHttpResponse<string>> {
+    const obs = streamPayment(this.http, this.rootUrl, params, context);
+    return obs;
+  }
+
+  /**
+   * Public real-time channel of an order (Server-Sent Events).
+   *
+   * Sends the current view when it opens and after each change, and a heartbeat every 15 seconds. The messages are described in `contracts/events.md`. Browsers read it with `EventSource`, which cannot send `traceparent`; the generated client is not used for this route.
+   *
+   * This method provides access only to the response body.
+   * To access the full response (for headers, for example), `streamPayment$Response()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  streamPayment(params: StreamPayment$Params, context?: HttpContext): Observable<string> {
+    const resp = this.streamPayment$Response(params, context);
+    return resp.pipe(
+      map((r: StrictHttpResponse<string>): string => r.body)
     );
   }
 

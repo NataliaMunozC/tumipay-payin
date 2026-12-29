@@ -2,6 +2,7 @@ package com.tumipay.payin.infrastructure.rest;
 
 import com.tumipay.payin.application.GetPaymentView;
 import com.tumipay.payin.application.PaymentView;
+import com.tumipay.payin.domain.HoldReason;
 import com.tumipay.payin.domain.PayinStatus;
 import java.time.Instant;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,7 +32,10 @@ class PaymentController {
       String txHash,
       String explorerUrl,
       Instant expiresAt,
-      Instant serverTime) {
+      Instant serverTime,
+      String paymentUri,
+      HoldReason holdReason,
+      boolean reorgDetected) {
 
     static PaymentResponse of(PaymentView view) {
       return new PaymentResponse(
@@ -49,7 +53,10 @@ class PaymentController {
           view.txHash(),
           view.explorerUrl(),
           view.expiresAt(),
-          view.serverTime());
+          view.serverTime(),
+          view.paymentUri(),
+          view.holdReason(),
+          view.reorgDetected());
     }
   }
 

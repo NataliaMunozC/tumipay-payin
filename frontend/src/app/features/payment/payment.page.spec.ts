@@ -32,6 +32,7 @@ const awaiting = (changes: Partial<PaymentView> = {}): PaymentView => ({
   confirmations: 0,
   required_confirmations: 12,
   server_time: '2026-12-29T12:00:00Z',
+  reorg_detected: false,
   ...changes,
 });
 const created = () => awaiting({ status: 'CREATED', version: 1, deposit_address: null });

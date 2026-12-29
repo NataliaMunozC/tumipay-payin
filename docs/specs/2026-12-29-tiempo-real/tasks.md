@@ -20,7 +20,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
 
 ## Task overview
 
-- [ ] **T1** — Contract
+- [x] **T1** — Contract
 - [ ] **T2** — Domain: amounts, expiration, reorg and duplicates
 - [ ] **T3** — Persistence and expiration job
 - [ ] **T4** — SSE channel
@@ -64,7 +64,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
 
 ### T1 — Contract
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 5.10; design "Contract"
 - **Depends on:** none
 
@@ -81,7 +81,16 @@ already sends the new fields.
 
 **Decision log:**
 
-**Outcome:**
+- `HoldReason` lives in the domain, because T2 uses it there.
+- The simulator's `amount` has its own schema, `SimulatorAmount`. The amount check still requires digits in
+  the two real amounts.
+- The generator also creates a client function for the channel. Nobody uses it: the page reads the channel
+  with `EventSource` (T6).
+
+**Outcome:** Done on 2026-12-29. The contract tests, the exact-fields test of the BFF and the frontend type
+check failed before the change. `typecheck`, `test` and `lint` pass (286 frontend and 3 script tests, 127
+BFF unit tests and 98 integration tests). In the first run, 3 frontend tests timed out while the BFF suite
+ran at the same time; alone, all passed. The new fields are empty until T4.
 
 ### T2 — Domain: amounts, expiration, reorg and duplicates
 

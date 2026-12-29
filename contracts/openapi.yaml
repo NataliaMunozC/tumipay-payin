@@ -136,6 +136,31 @@ paths:
         '404': { $ref: '#/components/responses/PayinNotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /api/pay/{token}/events:
+    get:
+      tags: [Payment]
+      operationId: streamPayment
+      summary: Public real-time channel of an order (Server-Sent Events)
+      description: >-
+        Sends the current view when it opens and after each change, and a heartbeat every 15 seconds.
+        The messages are described in `contracts/events.md`. Browsers read it with `EventSource`, which
+        cannot send `traceparent`; the generated client is not used for this route.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: Unpredictable token of the payment link. Never logged.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Open channel
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '404': { $ref: '#/components/responses/PayinNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /api/simulator/payins/{payin_id}/events:
     post:
       tags: [Simulator]
@@ -307,6 +332,7 @@ components:
         - confirmations
         - required_confirmations
         - server_time
+        - reorg_detected
       properties:
         reference: { type: string }
         status: { $ref: '#/components/schemas/PayinStatus' }
@@ -327,10 +353,46 @@ components:
           nullable: true
           description: Empty while `CREATED`; the period starts when the address is assigned.
         server_time: { type: string, format: date-time }
+        payment_uri:
+          type: string
+          nullable: true
+          description: >-
+            EIP-681 URI for the QR code, on a test network. Only while `AWAITING_PAYMENT`, and not after
+            a reorg.
+        hold_reason:
+          nullable: true
+          description: Only while `ON_HOLD`.
+          allOf:
+            - $ref: '#/components/schemas/HoldReason'
+        reorg_detected:
+          type: boolean
+          description: Whether the order is `AWAITING_PAYMENT` again because the network reverted a transfer.
+
+    HoldReason:
+      type: string
+      enum: [UNDERPAID, OVERPAID, LATE, REVERTED]
 
     SimulatorEventType:
       type: string
-      enum: [ASSIGN_ADDRESS, DETECT_PAYMENT, ADD_CONFIRMATIONS, SETTLE]
+      description: >-
+        `REPEAT_PAYMENT` reports the last transfer again. `REPEAT_UPDATE` and `REPEAT_PREVIOUS_UPDATE` send
+        a past view through the channel again, without changing the order.
+      enum:
+        - ASSIGN_ADDRESS
+        - DETECT_PAYMENT
+        - REPEAT_PAYMENT
+        - ADD_CONFIRMATIONS
+        - SETTLE
+        - EXPIRE
+        - REORG
+        - FAIL
+        - REPEAT_UPDATE
+        - REPEAT_PREVIOUS_UPDATE
+
+    SimulatorAmount:
+      type: string
+      description: The received amount compared with the amount of the order.
+      enum: [EXACT, LOWER, HIGHER]
 
     SimulatorEvent:
       type: object
@@ -341,6 +403,10 @@ components:
           type: integer
           minimum: 1
           description: Required only for `ADD_CONFIRMATIONS`.
+        amount:
+          description: Only for `DETECT_PAYMENT`. `EXACT` if missing.
+          allOf:
+            - $ref: '#/components/schemas/SimulatorAmount'
 
     SimulatorResult:
       type: object

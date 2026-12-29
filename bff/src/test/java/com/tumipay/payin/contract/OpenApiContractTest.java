@@ -22,6 +22,8 @@ class OpenApiContractTest {
 	/** Maven runs the tests from bff/. */
 	private static final Path CONTRACT = Path.of("..", "contracts", "openapi.yaml");
 
+	private static final Path EVENTS = Path.of("..", "contracts", "events.md");
+
 	private static final Set<String> HTTP_METHODS = Set.of("get", "post", "put", "patch", "delete");
 
 	private static Map<String, Object> contract;
@@ -49,6 +51,7 @@ class OpenApiContractTest {
 				"GET /api/assets", Set.of("200", "401", "500"),
 				"POST /api/payins", Set.of("200", "201", "400", "401", "403", "409", "500"),
 				"GET /api/pay/{token}", Set.of("200", "404", "500"),
+				"GET /api/pay/{token}/events", Set.of("200", "404", "500"),
 				"POST /api/simulator/payins/{payin_id}/events", Set.of("200", "400", "404", "409", "500")));
 	}
 
@@ -59,10 +62,35 @@ class OpenApiContractTest {
 
 		assertThat(child(view, "properties")).containsOnlyKeys("reference", "status", "version", "amount", "asset",
 				"decimals", "network", "deposit_address", "address_memo", "confirmations", "required_confirmations",
-				"tx_hash", "explorer_url", "expires_at", "server_time");
+				"tx_hash", "explorer_url", "expires_at", "server_time", "payment_uri", "hold_reason", "reorg_detected");
 		assertThat(view.get("required")).asInstanceOf(InstanceOfAssertFactories.LIST)
 			.containsExactlyInAnyOrder("reference", "status", "version", "amount", "asset", "decimals", "network",
-					"confirmations", "required_confirmations", "server_time");
+					"confirmations", "required_confirmations", "server_time", "reorg_detected");
+	}
+
+	@Test
+	@DisplayName("[F2 5.10] the channel is a public event stream")
+	void channelIsAPublicEventStream() {
+		Map<String, Object> channel = child(child(child(contract, "paths"), "/api/pay/{token}/events"), "get");
+
+		assertThat(channel.get("security")).asInstanceOf(InstanceOfAssertFactories.LIST).isEmpty();
+		assertThat(child(child(child(channel, "responses"), "200"), "content")).containsOnlyKeys("text/event-stream");
+	}
+
+	@Test
+	@DisplayName("[F2 5.10] documents both messages of the channel and the version")
+	void documentsTheMessagesOfTheChannel() throws IOException {
+		assertThat(Files.readString(EVENTS)).contains("event: payment", "id: 7", "event: heartbeat", "server_time");
+	}
+
+	@Test
+	@DisplayName("defines the hold reasons and the simulator values")
+	void definesTheHoldReasonsAndTheSimulatorValues() {
+		assertThat(schema("HoldReason")).containsEntry("enum", List.of("UNDERPAID", "OVERPAID", "LATE", "REVERTED"));
+		assertThat(schema("SimulatorAmount")).containsEntry("enum", List.of("EXACT", "LOWER", "HIGHER"));
+		assertThat(schema("SimulatorEventType").get("enum")).asInstanceOf(InstanceOfAssertFactories.LIST)
+			.containsExactlyInAnyOrder("ASSIGN_ADDRESS", "DETECT_PAYMENT", "ADD_CONFIRMATIONS", "SETTLE",
+					"REPEAT_PAYMENT", "EXPIRE", "REORG", "FAIL", "REPEAT_UPDATE", "REPEAT_PREVIOUS_UPDATE");
 	}
 
 	@Test
@@ -76,7 +104,11 @@ class OpenApiContractTest {
 	@Test
 	@DisplayName("amounts are strings")
 	void amountsAreStrings() {
-		List<Property> amounts = properties().stream().filter(property -> property.name().equals("amount")).toList();
+		// The simulator's `amount` is a choice (EXACT, LOWER, HIGHER), not a quantity.
+		Object simulatorAmount = child(schema("SimulatorEvent"), "properties").get("amount");
+		List<Property> amounts = properties().stream()
+			.filter(property -> property.name().equals("amount") && property.schema() != simulatorAmount)
+			.toList();
 
 		assertThat(amounts).hasSize(2).allSatisfy(amount -> {
 			assertThat(amount.schema()).containsEntry("type", "string");

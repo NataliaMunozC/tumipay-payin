@@ -13,5 +13,7 @@ export type { CreatePayin$Params as CreatePayin$Params } from './fn/payins/creat
 export { createPayin as createPayin } from './fn/payins/create-payin';
 export type { GetPayment$Params as GetPayment$Params } from './fn/payment/get-payment';
 export { getPayment as getPayment } from './fn/payment/get-payment';
+export type { StreamPayment$Params as StreamPayment$Params } from './fn/payment/stream-payment';
+export { streamPayment as streamPayment } from './fn/payment/stream-payment';
 export type { ApplySimulatorEvent$Params as ApplySimulatorEvent$Params } from './fn/simulator/apply-simulator-event';
 export { applySimulatorEvent as applySimulatorEvent } from './fn/simulator/apply-simulator-event';

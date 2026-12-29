@@ -41,6 +41,10 @@ public final class GetPaymentViewService implements GetPaymentView {
         txHash,
         txHash == null ? null : explorers.transactionUrl(payin.network(), txHash),
         payin.expiresAt(),
-        clock.instant());
+        clock.instant(),
+        // Empty until the exception transitions and the QR code exist (T4 of tiempo-real).
+        null,
+        null,
+        false);
   }
 }
