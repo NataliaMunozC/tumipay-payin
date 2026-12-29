@@ -86,7 +86,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T4** — `Payin` state transitions
 - [x] **T5** — Asset catalog and creation validation
 - [x] **T6** — Create each order exactly once
-- [ ] **T7** — Merchant session, XSRF and error format
+- [x] **T7** — Merchant session, XSRF and error format
 - [ ] **T8** — Catalog and order creation endpoints
 - [ ] **T9** — Payment view endpoint
 - [ ] **T10** — Simulator endpoint and persisted transitions
@@ -517,7 +517,7 @@ with T8 and T19.
 
 ### T7 — Merchant session, XSRF and error format
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 1.1 (API half), 1.2, 1.4, 1.5, 1.6, 10.1; design "REST and security adapters"
 - **Depends on:** T3
 
@@ -554,7 +554,22 @@ as `{ code, trace_id }`.
 
 **Decision log:**
 
-**Outcome:**
+- `UserDetailsServiceAutoConfiguration` is excluded: it creates a default user and prints its password.
+- `DemoMerchant` is the principal. Its name, `demo-merchant`, is the `merchantId` that use cases receive.
+- Only `POST /api/session` is public. T9 adds `/api/pay/{token}` and T10 the simulator.
+- `FallbackErrorController` replaces `/error`, so a failure in a filter also returns `code` and
+  `trace_id`. The `ERROR` dispatch is permitted.
+- Error responses fix `Content-Type` to JSON, so the `Accept` header cannot drop their body.
+- 4xx errors that Spring detects by itself (unknown route, wrong method) keep their status with
+  `VALIDATION_ERROR`; the contract has no other code for them.
+- Login and logout do not rotate the XSRF token. No criterion asks for it; the session id does change.
+- Error logs keep exception types and stack frames, never messages. Tomcat still logs the message of an
+  exception thrown in a filter; left for T26.
+
+**Outcome:** Done on 2026-12-28, verified by `task-verifier` (PASS). `typecheck` and `npm test` pass
+(124 BFF unit tests and 51 integration tests). 1.1 (API half), 1.2, 1.4–1.6 and 10.1 are verified in
+`SessionIT`. The first verification failed: with an `Accept` header that excluded JSON, errors returned
+an empty 406 and the exception message reached the Tomcat log.
 
 ### T8 — Catalog and order creation endpoints
 
@@ -1209,6 +1224,9 @@ personal data.
 4. **Close:** `feat(bff): trace requests without exposing tokens`
 
 **Decision log:**
+
+- From T7: Tomcat logs the message of an exception thrown in a servlet filter. A 5xx that Spring
+  handles by itself is not logged by `ApiExceptionHandler`. Cover both here.
 
 **Outcome:**
 

@@ -61,3 +61,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   historial y el de datos distintos solo cambiaba el monto. Se completaron los dos tests.
 - **Se validó:** 26 casos fallaron contra el esqueleto; `typecheck` y `test` en verde, y segundo
   veredicto PASS.
+
+### T7 — Sesión del comercio, XSRF y formato de error (2026-12-28)
+
+- **Generó:** la configuración de Spring Security, el controlador de sesión, el formato de error
+  `{ code, trace_id }` para controladores y filtros, y `SessionIT`.
+- **Se corrigió:** `task-verifier` rechazó la primera versión: si la petición no aceptaba JSON, el error
+  salía como un 406 vacío y el mensaje de la excepción llegaba al log. Se fijó el tipo de contenido y se
+  agregó el test.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck` y `test` en verde, y segundo
+  veredicto PASS.
