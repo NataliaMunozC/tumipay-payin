@@ -185,3 +185,11 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde, y
   veredicto PASS. Natalia hizo la prueba manual y vio el error en su campo. El botón "Crear otra
   orden" se agregó después; Natalia también lo probó en el navegador.
+
+### T20 — Formato de montos y `amount-display` (2026-12-29)
+
+- **Generó:** `formatMinorUnits`, `toPlainAmount`, el componente `AmountDisplay` con el botón de copiar de
+  T18, sus 4 stories y 22 tests.
+- **Se corrigió:** nada después de la primera implementación.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
+  `build-storybook` en verde. Natalia revisó las 4 stories en el navegador.

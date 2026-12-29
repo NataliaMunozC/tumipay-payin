@@ -100,7 +100,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T2b** — Storybook setup
 - [x] **T18** — `address-display` and copy action
 - [x] **T19** — Order submission, result and BFF errors
-- [ ] **T20** — Amount formatting and `amount-display`
+- [x] **T20** — Amount formatting and `amount-display`
 - [ ] **T21** — State tokens and `status-badge`
 - [ ] **T22** — `PaymentStore` polling
 - [ ] **T23** — Payment page: link and payment instructions
@@ -1154,7 +1154,7 @@ tried it in the browser and it works.
 
 ### T20 — Amount formatting and `amount-display`
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 3.5, 3.6, 3.7, 11.5, 12.1, 12.2; design "Money (`shared/money`)", "Shared components"
 - **Depends on:** T2b, T18
 
@@ -1180,7 +1180,18 @@ documented component.
 
 **Decision log:**
 
-**Outcome:**
+- Both functions share one split into integer and decimals, so the shown and the copied amount cannot
+  differ in their digits.
+- The decimal separator comes from formatting a constant zero with `Intl`, never from the amount.
+- The copied amount keeps at least two decimals, as in the example of 3.7 (`1250.50`).
+- The copy action is named "Copiar: Monto". The component has no `label` input, as in the design.
+- A very long amount wraps instead of overflowing, for the 320 px width of 11.6.
+- Storybook 11.1 serializes `bigint` args by itself, according to its code, so the stories pass them
+  directly.
+
+**Outcome:** Done on 2026-12-29. The new specs failed before the code existed. `typecheck`, `test`, `lint` and
+`build-storybook` pass (160 frontend, 3 script and 98 BFF tests), and `shared/money` never converts an
+amount to `number`. The user checked the 4 stories in the browser.
 
 ### T21 — State tokens and `status-badge`
 
