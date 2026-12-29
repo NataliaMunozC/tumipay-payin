@@ -114,3 +114,10 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   `provideHttpClient` y sus tests.
 - **Se corrigió:** nada después de la primera implementación.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde.
+
+### T13 — `toMinorUnits` (2026-12-29)
+
+- **Generó:** `toMinorUnits` y `AmountError`, solo con texto y `bigint`, y sus 31 casos de prueba.
+- **Se corrigió:** nada después de la primera implementación.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde, y
+  veredicto PASS: los casos detectaron 13 variantes con errores a propósito.

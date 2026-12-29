@@ -92,7 +92,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T10** — Simulator endpoint and persisted transitions
 - [x] **T11** — Simulator script
 - [x] **T12** — HTTP interceptors and error messages
-- [ ] **T13** — `toMinorUnits`
+- [x] **T13** — `toMinorUnits`
 - [ ] **T14** — Login page, session service and guard
 - [ ] **T15** — Asset and network selection
 - [ ] **T16** — Order form fields and validation
@@ -791,7 +791,7 @@ code existed.
 
 ### T13 — `toMinorUnits`
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 3.1, 3.2, 3.3; design "Money (`shared/money`)"
 - **Depends on:** T2
 
@@ -813,7 +813,17 @@ code existed.
 
 **Decision log:**
 
-**Outcome:**
+- `.5`, `5.`, `+5` and amounts with surrounding spaces are `INVALID_FORMAT`. T16 decides whether the
+  form trims pasted amounts.
+- Only spaces counts as empty (`REQUIRED`). Leading zeros are accepted: `007` is `7`.
+- `AmountErrorCode` is extracted from the generated `FieldErrorCode`, with the four codes of the design.
+- There is no length limit here. The BFF rejects more than 78 digits with `OUT_OF_RANGE`, and the form
+  shows that error.
+
+**Outcome:** Done on 2026-12-29. `npm run typecheck`, `npm test` and `npm run lint` pass (39 frontend
+tests, 31 of them new, 3 script tests, 124 BFF unit tests and 98 integration tests). The new spec
+failed before the code existed. `shared/money` has no `Number(`, `parseFloat` or `parseInt`.
+`task-verifier`: PASS; the cases caught 13 deliberately wrong variants.
 
 ### T14 — Login page, session service and guard
 
