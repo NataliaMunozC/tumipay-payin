@@ -6,7 +6,12 @@
     "node": ">=24.15.0 <25"
   },
   "scripts": {
-    "typecheck": "node scripts/mvnw.mjs test-compile",
-    "test": "node scripts/mvnw.mjs verify"
+    "typecheck": "npm run typecheck:web && npm run typecheck:bff",
+    "typecheck:web": "npm --prefix frontend run typecheck",
+    "typecheck:bff": "node scripts/mvnw.mjs test-compile",
+    "test": "npm run test:web && npm run test:bff",
+    "test:web": "npm --prefix frontend test",
+    "test:bff": "node scripts/mvnw.mjs verify",
+    "lint": "npm --prefix frontend run lint"
   }
 }

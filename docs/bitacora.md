@@ -12,3 +12,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   explícita. Se quitó el contenedor de Grafana que traía la plantilla.
 - **Se validó:** `SchemaIT` falló sin el esquema y pasó con él; `typecheck` y `test` en verde; el BFF
   arrancó dos veces contra la misma base sin errores.
+
+### T2 — Base de Angular y comandos de calidad (2026-12-28)
+
+- **Generó:** proyecto Angular 22.3 estricto y zoneless, tokens de marca en Tailwind, proxy a la API,
+  ESLint con accesibilidad y el helper `expectNoAxeViolations`.
+- **Se corrigió:** se quitaron Prettier y la página de ejemplo del CLI. Se eliminó la paleta propia de
+  Tailwind para que solo existan nuestros colores.
+- **Se validó:** el test falló con la página de ejemplo y pasó con `App`; una plantilla rota hace
+  fallar `typecheck` y `lint`; el servidor de desarrollo entrega `Referrer-Policy` y llega al BFF.

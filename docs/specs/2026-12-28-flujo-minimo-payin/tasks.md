@@ -81,7 +81,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 ## Task overview
 
 - [x] **T1** — BFF workspace, database schema and root commands
-- [ ] **T2** — Angular workspace and quality commands
+- [x] **T2** — Angular workspace and quality commands
 - [ ] **T3** — OpenAPI contract and generated client
 - [ ] **T4** — `Payin` state transitions
 - [ ] **T5** — Asset catalog and creation validation
@@ -278,7 +278,7 @@ twice against the same Docker Compose database, with its 4 tables and no errors.
 
 ### T2 — Angular workspace and quality commands
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** no criterion directly; design "Repository layout", "Versions and toolchain",
   "Architecture" (dev proxy); `docs/design-system.md`
 - **Depends on:** T1
@@ -309,7 +309,21 @@ type-check, test and lint it.
 
 **Decision log:**
 
-**Outcome:**
+- `strict` and `strictTemplates` are written explicitly, because the CLI template omits both.
+- `tokens.css` removes Tailwind's own palette (`--color-*: initial`), so a class such as `bg-red-500`
+  produces no style. Only `white` and the design system colors exist.
+- `text-muted` is declared as `--text-color-muted`, which gives the utility `text-muted`.
+- Poppins is loaded in weights 400, 500 and 600 from `angular.json`.
+- axe runs without its contrast rule in jsdom, which cannot measure it.
+- Root scripts are also split by part (`typecheck:web`, `typecheck:bff`, `test:web`, `test:bff`).
+- Prettier, which the CLI adds, was removed: it is not in the approved stack.
+- Empty folders of the design hold a `.gitkeep` until their first file arrives.
+- The CLI template already registers `provideBrowserGlobalErrorListeners()`; T27 relies on it.
+
+**Outcome:** Done on 2026-12-28. The `App` test failed with the CLI sample page and passes now.
+`typecheck`, `test` and `lint` pass for both parts, and the production build works. A broken template
+binding made `typecheck` fail, and an image without `alt` made `lint` fail. The dev server sent
+`Referrer-Policy: no-referrer` and its proxy reached the BFF (401). The favicon is still the CLI one.
 
 ### T3 — OpenAPI contract and generated client
 
