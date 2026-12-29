@@ -22,7 +22,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
 
 - [x] **T1** — Contract
 - [x] **T2** — Domain: amounts, expiration, reorg and duplicates
-- [ ] **T3** — Persistence and expiration job
+- [x] **T3** — Persistence and expiration job
 - [ ] **T4** — SSE channel
 - [ ] **T5** — Simulator and script scenarios
 - [ ] **T6** — `PaymentStore` with reconnection
@@ -127,7 +127,7 @@ stored until T3.
 
 ### T3 — Persistence and expiration job
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 2.1, 3.4, 4.1, 4.2; design "Persistence and expiration"
 - **Depends on:** T2
 
@@ -149,7 +149,17 @@ stored until T3.
 
 **Decision log:**
 
-**Outcome:**
+- The job takes up to 100 orders per run, the oldest first. The rest wait 5 seconds for the next run.
+- Each order expires in its own transaction and through `ApplyPayinEvent`, so it is locked and checked again:
+  a transfer that arrives after the search wins.
+- `ApplyPayinEventService` does not save when the domain returns the same order. This is what keeps a
+  repeated transfer from changing any row.
+- The test with the job on runs in its own Spring context, with its own database.
+
+**Outcome:** Done on 2026-12-29. The tests did not compile before the code existed. `typecheck`, `test` and
+`lint` pass (286 frontend and 3 script tests, 172 BFF unit tests and 105 integration tests). Five faults
+introduced in a copy were detected. The local database was recreated, with
+the user's approval.
 
 ### T4 — SSE channel
 

@@ -1,0 +1,5 @@
+# Merged over the main application.yml. A file in the root of the test resources would replace it.
+payin:
+  expiration:
+    # No order expires in the middle of a test. ExpirationJobIT turns it on.
+    enabled: false

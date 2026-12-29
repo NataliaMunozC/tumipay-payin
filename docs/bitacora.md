@@ -280,3 +280,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   habría probado el rechazo de otro pago.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Tres errores
   introducidos a propósito en una copia fueron detectados.
+
+### T3 — Persistencia y vencimiento automático (2026-12-29)
+
+- **Generó:** las columnas nuevas, la lectura de la transacción vigente, `ExpirePayins` y el proceso que vence
+  las órdenes cada 5 segundos, con sus tests.
+- **Se corrigió:** dos tests de la feature 1 insertaban transacciones con SQL y ahora indican cuál es la
+  vigente. Un evento que no cambia la orden ya no se guarda.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Cinco errores
+  introducidos a propósito en una copia fueron detectados. La base local se recreó con aprobación de Natalia.

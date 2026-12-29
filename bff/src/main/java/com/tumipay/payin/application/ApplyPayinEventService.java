@@ -28,7 +28,10 @@ public final class ApplyPayinEventService implements ApplyPayinEvent {
         () -> {
           Payin current = payins.findForUpdate(payinId).orElseThrow(PayinNotFoundException::new);
           Payin changed = current.apply(event, clock.instant());
-          payins.save(changed);
+          // A repeated transfer returns the same order.
+          if (changed != current) {
+            payins.save(changed);
+          }
           return changed;
         });
   }

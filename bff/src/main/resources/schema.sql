@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS payins (
   source_wallet_address  text,
   deposit_address        text,
   expires_at             timestamptz,
+  hold_reason            text,
+  -- The transaction that counts for the order; the others were reverted.
+  current_tx_hash        text,
   created_at             timestamptz NOT NULL,
   UNIQUE (merchant_id, client_order_id)
 );
@@ -39,6 +42,7 @@ CREATE TABLE IF NOT EXISTS transactions (
   from_address   text NOT NULL,
   amount         numeric(78,0) NOT NULL,
   confirmations  integer NOT NULL,
+  reverted       boolean NOT NULL DEFAULT false,
   PRIMARY KEY (payin_id, tx_hash)
 );
 

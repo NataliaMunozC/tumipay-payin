@@ -1,6 +1,8 @@
 package com.tumipay.payin.application;
 
 import com.tumipay.payin.domain.Payin;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +21,9 @@ public interface PayinRepository {
 
   /** Loads an order and locks it until the current transaction ends. */
   Optional<Payin> findForUpdate(UUID id);
+
+  /** Ids of the orders that still wait for a payment and whose time ended, the oldest first. */
+  List<UUID> findOverdue(Instant now, int limit);
 
   /**
    * Stores a changed order and its transaction, with a history entry if the status changed. The

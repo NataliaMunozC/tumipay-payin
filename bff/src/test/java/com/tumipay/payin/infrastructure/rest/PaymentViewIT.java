@@ -180,7 +180,8 @@ class PaymentViewIT {
   private void detectTransaction(CreateResult order) {
     jdbc.sql(
             "UPDATE payins SET status = 'DETECTED', version = 3, deposit_address = '0xdeposit',"
-                + " expires_at = '2027-01-01T00:00:00Z' WHERE id = :id")
+                + " expires_at = '2027-01-01T00:00:00Z', current_tx_hash = :hash WHERE id = :id")
+        .param("hash", TX_HASH)
         .param("id", order.payinId())
         .update();
     jdbc.sql(

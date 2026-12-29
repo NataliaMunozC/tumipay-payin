@@ -6,6 +6,7 @@ import com.tumipay.payin.application.DuplicateClientOrderIdException;
 import com.tumipay.payin.application.NewPayin;
 import com.tumipay.payin.application.PayinRepository;
 import com.tumipay.payin.domain.Amount;
+import com.tumipay.payin.domain.HoldReason;
 import com.tumipay.payin.domain.Payin;
 import com.tumipay.payin.domain.PayinStatus;
 import com.tumipay.payin.domain.Transaction;
@@ -17,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,9 +30,9 @@ class JdbcPayinRepository implements PayinRepository {
   private static final String SELECT_PAYIN =
       """
       SELECT p.*, t.tx_hash, t.block_number, t.from_address,
-             t.amount AS tx_amount, t.confirmations
+             t.amount AS tx_amount, t.confirmations, t.reverted
       FROM payins p
-      LEFT JOIN transactions t ON t.payin_id = p.id
+      LEFT JOIN transactions t ON t.payin_id = p.id AND t.tx_hash = p.current_tx_hash
       """;
 
   private final JdbcClient jdbc;
@@ -134,6 +136,23 @@ class JdbcPayinRepository implements PayinRepository {
   }
 
   @Override
+  public List<UUID> findOverdue(Instant now, int limit) {
+    // The same limit as the domain: the exact expiration time is already overdue.
+    return jdbc.sql(
+            """
+            SELECT id FROM payins
+            WHERE status = :status AND expires_at <= :now
+            ORDER BY expires_at
+            LIMIT :limit
+            """)
+        .param("status", PayinStatus.AWAITING_PAYMENT.name())
+        .param("now", now.atOffset(ZoneOffset.UTC))
+        .param("limit", limit)
+        .query(UUID.class)
+        .list();
+  }
+
+  @Override
   public void save(Payin payin) {
     // Before the update, while the latest entry still tells the previous status.
     jdbc.sql(
@@ -150,31 +169,36 @@ class JdbcPayinRepository implements PayinRepository {
         .update();
 
     Instant expiresAt = payin.expiresAt();
+    HoldReason holdReason = payin.holdReason();
+    Transaction transaction = payin.transaction();
     jdbc.sql(
             """
             UPDATE payins
             SET status = :status, version = :version, deposit_address = :address,
-                expires_at = :expiresAt
+                expires_at = :expiresAt, hold_reason = :holdReason, current_tx_hash = :txHash
             WHERE id = :id
             """)
         .param("status", payin.status().name())
         .param("version", payin.version())
         .param("address", payin.depositAddress())
         .param("expiresAt", expiresAt == null ? null : expiresAt.atOffset(ZoneOffset.UTC))
+        .param("holdReason", holdReason == null ? null : holdReason.name())
+        .param("txHash", transaction == null ? null : transaction.txHash())
         .param("id", payin.id())
         .update();
 
-    Transaction transaction = payin.transaction();
     if (transaction == null) {
       return;
     }
-    // A transfer does not change once observed; only its confirmations do.
+    // The sender and the amount belong to the hash. The rest changes if a reorg moves the transfer.
     jdbc.sql(
             """
             INSERT INTO transactions (
-              payin_id, tx_hash, block_number, from_address, amount, confirmations)
-            VALUES (:id, :hash, :block, :from, :amount, :confirmations)
-            ON CONFLICT (payin_id, tx_hash) DO UPDATE SET confirmations = EXCLUDED.confirmations
+              payin_id, tx_hash, block_number, from_address, amount, confirmations, reverted)
+            VALUES (:id, :hash, :block, :from, :amount, :confirmations, :reverted)
+            ON CONFLICT (payin_id, tx_hash) DO UPDATE
+            SET block_number = EXCLUDED.block_number, confirmations = EXCLUDED.confirmations,
+                reverted = EXCLUDED.reverted
             """)
         .param("id", payin.id())
         .param("hash", transaction.txHash())
@@ -182,6 +206,7 @@ class JdbcPayinRepository implements PayinRepository {
         .param("from", transaction.from())
         .param("amount", new BigDecimal(transaction.amount().value()))
         .param("confirmations", transaction.confirmations())
+        .param("reverted", transaction.reverted())
         .update();
   }
 
@@ -198,9 +223,9 @@ class JdbcPayinRepository implements PayinRepository {
                 row.getString("from_address"),
                 amount(row, "tx_amount"),
                 row.getInt("confirmations"),
-                // Not stored yet (T3 of tiempo-real).
-                false);
+                row.getBoolean("reverted"));
     OffsetDateTime expiresAt = row.getObject("expires_at", OffsetDateTime.class);
+    String holdReason = row.getString("hold_reason");
     Instant expiration = expiresAt == null ? null : expiresAt.toInstant();
 
     return new Payin(
@@ -217,8 +242,7 @@ class JdbcPayinRepository implements PayinRepository {
         row.getString("deposit_address"),
         expiration,
         transaction,
-        // Not stored yet (T3 of tiempo-real).
-        null);
+        holdReason == null ? null : HoldReason.valueOf(holdReason));
   }
 
   private static Amount amount(ResultSet row, String column) throws SQLException {

@@ -257,6 +257,7 @@ class CreatePayinIT {
     jdbc.sql("INSERT INTO transactions VALUES (?, '0xhash', 100, '0xpayer', 125500000, 3)")
         .param(id)
         .update();
+    jdbc.sql("UPDATE payins SET current_tx_hash = '0xhash' WHERE id = ?").param(id).update();
 
     Payin payin = payins.findForUpdate(id).orElseThrow();
 

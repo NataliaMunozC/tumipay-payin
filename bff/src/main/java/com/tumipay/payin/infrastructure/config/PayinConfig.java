@@ -6,6 +6,8 @@ import com.tumipay.payin.application.AssetCatalog;
 import com.tumipay.payin.application.BlockExplorers;
 import com.tumipay.payin.application.CreatePayin;
 import com.tumipay.payin.application.CreatePayinService;
+import com.tumipay.payin.application.ExpirePayins;
+import com.tumipay.payin.application.ExpirePayinsService;
 import com.tumipay.payin.application.GetPaymentView;
 import com.tumipay.payin.application.GetPaymentViewService;
 import com.tumipay.payin.application.IdempotencyStore;
@@ -30,6 +32,11 @@ public class PayinConfig {
   ApplyPayinEvent applyPayinEvent(
       PayinRepository payins, TransactionRunner transactions, Clock clock) {
     return new ApplyPayinEventService(payins, transactions, clock);
+  }
+
+  @Bean
+  ExpirePayins expirePayins(PayinRepository payins, ApplyPayinEvent applyPayinEvent, Clock clock) {
+    return new ExpirePayinsService(payins, applyPayinEvent, clock);
   }
 
   @Bean
