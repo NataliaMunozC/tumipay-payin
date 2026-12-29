@@ -18,4 +18,17 @@
   .btn-primary {
     @apply cursor-pointer rounded-button bg-brand-900 px-6 py-3 font-medium text-white hover:bg-brand-800 aria-disabled:cursor-progress;
   }
+
+  .btn-primary:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  /* Shared form field of docs/design-system.md. */
+  .field-label {
+    @apply mb-1 block font-medium;
+  }
+
+  .field {
+    @apply w-full rounded-card border border-brand-600 bg-white px-4 py-3;
+  }
 }

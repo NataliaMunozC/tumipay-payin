@@ -130,3 +130,10 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   perdía su código.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. La prueba manual en
   Chrome pasó.
+
+### T15 — Selección de activo y red (2026-12-29)
+
+- **Generó:** `CatalogService`, `CreatePayinForm` con activo y red, el estilo de campo y sus 7 tests.
+- **Se corrigió:** nada después de la primera implementación.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Sin
+  prueba manual en el navegador.

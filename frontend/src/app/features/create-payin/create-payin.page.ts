@@ -5,9 +5,11 @@ import { catchError, EMPTY, exhaustMap, finalize, Subject, tap } from 'rxjs';
 import { ApiError } from '../../core/api-error';
 import { errorMessage } from '../../core/error-messages';
 import { SessionService } from '../../core/session.service';
+import { CreatePayinForm } from './create-payin-form';
 
 @Component({
   selector: 'app-create-payin-page',
+  imports: [CreatePayinForm],
   template: `
     <div class="mx-auto max-w-2xl p-6">
       <header class="flex flex-wrap items-center justify-between gap-4">
@@ -24,6 +26,7 @@ import { SessionService } from '../../core/session.service';
       @if (error(); as message) {
         <p role="alert" class="mt-4">{{ message }}</p>
       }
+      <app-create-payin-form class="mt-6 block" />
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

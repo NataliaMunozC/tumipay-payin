@@ -94,7 +94,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T12** — HTTP interceptors and error messages
 - [x] **T13** — `toMinorUnits`
 - [x] **T14** — Login page, session service and guard
-- [ ] **T15** — Asset and network selection
+- [x] **T15** — Asset and network selection
 - [ ] **T16** — Order form fields and validation
 - [ ] **T17** — `CreatePayinStore`
 - [ ] **T2b** — Storybook setup
@@ -875,7 +875,7 @@ again without reloading, redirect without a session, and keyboard use.
 
 ### T15 — Asset and network selection
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 2.2, 2.3, 2.4, 2.6; design "Frontend services", "Pages";
   `docs/design-system.md`
 - **Depends on:** T14
@@ -898,7 +898,16 @@ again without reloading, redirect without a session, and keyboard use.
 
 **Decision log:**
 
-**Outcome:**
+- `CatalogService` is provided by `CreatePayinForm`, so every visit to the page reads the catalog again.
+- `docs/design-system.md` does not define a field style. The new one uses existing tokens: `brand-600`
+  border (3:1 or more on white) and `rounded-card`. No token changed.
+- The submit button uses the native `disabled` while the catalog is not ready, so the form cannot be
+  submitted (2.6). Login and logout keep `aria-disabled`.
+- Added an axe test to the form, not listed in the plan.
+
+**Outcome:** Done on 2026-12-29. `npm run typecheck`, `npm test` and `npm run lint` pass (63
+frontend tests, 3 script tests and the BFF suite). The new spec failed before the code existed. No
+manual check in the browser.
 
 ### T16 — Order form fields and validation
 
