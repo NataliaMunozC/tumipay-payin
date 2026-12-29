@@ -38,9 +38,9 @@ ADR obligatorios según la prueba: estado y datos remotos, detección de cambios
 | Estilos | Tailwind CSS con tokens propios y Angular CDK | Experiencia previa con Tailwind; CDK resuelve foco y anuncios |
 | Sesión y CSRF (decidido) | Cookie de sesión `HttpOnly`, `Secure` y `SameSite=Lax`, más token XSRF con el soporte de `HttpClient` | JavaScript no puede leer la sesión; la cookie viaja sola, y `SameSite` y el token cubren el CSRF |
 | Seguridad del BFF (decidido) | Spring Security, dependencia aprobada | Evita programar a mano la sesión y el CSRF |
-| Redes (decidido) | Feature 1: USDC y USDT en Ethereum y Polygon. Feature 2: se suma Stellar, solo con USDC y 7 decimales | El flujo mínimo se cierra primero con redes EVM |
- 
-Por decidir: librería para el QR (requiere aprobación).
+| Redes (decidido) | USDC y USDT en Ethereum y Polygon. Stellar queda fuera y se declara en el README | Decidido el 2026-12-29: la prueba cita Stellar solo como ejemplo, y la consola tiene prioridad |
+| Código QR (decidido el 2026-12-29) | `uqr`, con versión exacta. El BFF arma la URI EIP-681 con redes de prueba y contratos inventados | Sin dependencias; permite dibujar el SVG en la plantilla. Los contratos reales podrían mover dinero de verdad |
+| Escenarios del simulador (decidido el 2026-12-29) | Opción `--scenario` del script, un evento a la vez | Reutiliza el endpoint existente y sirve para el video, los e2e y quien evalúa |
  
 ### Sesión
  
@@ -48,9 +48,9 @@ Por decidir: librería para el QR (requiere aprobación).
 - En desarrollo, un proxy une Angular y el BFF en un solo origen. No se configura CORS.
 - La página de pago no usa sesión: el token del enlace solo da lectura.
  
-### Stellar por feature
+### Stellar (fuera de alcance desde el 2026-12-29)
  
-- **Memo:** en la feature 1 es un campo opcional del contrato, sin interfaz. En la feature 2 se muestra en la página de pago como dato obligatorio.
+- **Memo:** en la feature 1 es un campo opcional del contrato, sin interfaz. Se conserva para una versión futura.
 - **7 decimales:** se cubren en los tests de montos desde la feature 1, junto con 6 y 18.
 - **Finalidad casi inmediata:** el componente de confirmaciones adapta el mensaje cuando se requiere una sola. Se documenta en Storybook desde la feature 1.
  
@@ -64,7 +64,7 @@ Por decidir: librería para el QR (requiere aprobación).
 ### Features, una a la vez
  
 1. **Base y flujo mínimo (`flujo-minimo-payin`):** estructura, contrato, sesión simulada, creación de orden, página de pago con polling y simulador de pago exacto hasta SETTLED.
-2. **Tiempo real y casos difíciles:** duplicados, desorden, reorg, expiración y cuenta regresiva, SSE con reconexión, ON_HOLD, QR, Stellar con memo y contenido de la página para EXPIRED, ON_HOLD y FAILED.
+2. **Tiempo real y casos difíciles:** duplicados, desorden, reorg, expiración y cuenta regresiva, SSE con reconexión, ON_HOLD, QR y contenido de la página para EXPIRED, ON_HOLD y FAILED.
 3. **Consola:** listado, filtros, detalle, excepciones y saldos.
 4. **Cierre de calidad:** Web Vitals, revisión final de accesibilidad y seguridad, y documentos pendientes.
  

@@ -1,0 +1,264 @@
+# Tasks — Real Time and Hard Cases (`tiempo-real`)
+
+**Status:** Approved (2026-12-29)
+**Date:** 2026-12-29
+**Requirements:** ./requirements.md
+**Design:** ./design.md
+
+## How to use this document
+
+- One task at a time, in order. The next one starts only with the user's explicit approval.
+- TDD: failing test, code, verification. Test names start with their criterion and the
+  feature, for example `[F2 3.1]`, because feature 1 already uses the same numbers.
+- **Verify** means `npm run typecheck`, `npm test` and `npm run lint`, plus what the task adds.
+- To close a task: run Verify, fill in its Outcome, mark it `[x]` twice, add an entry to
+  `docs/bitacora.md` and propose the commit. **The user makes every commit**, without AI attribution.
+- `task-verifier` runs at two points: after T5 for the BFF (T1–T5) and after T8 for the page (T6–T8).
+- If the code and the spec disagree, stop and ask.
+
+Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
+
+## Task overview
+
+- [ ] **T1** — Contract
+- [ ] **T2** — Domain: amounts, expiration, reorg and duplicates
+- [ ] **T3** — Persistence and expiration job
+- [ ] **T4** — SSE channel
+- [ ] **T5** — Simulator and script scenarios
+- [ ] **T6** — `PaymentStore` with reconnection
+- [ ] **T7** — States and notices on the payment page
+- [ ] **T8** — Countdown and QR code
+
+## Requirements coverage
+
+| Criterion | Task(s) |
+|---|---|
+| 1.1, 1.2, 1.3, 1.4 | T2 |
+| 2.1 | T3 |
+| 2.2, 2.3, 2.4 | T2 |
+| 3.1, 3.2, 3.3, 3.5 | T2 |
+| 3.4 | T2, T3 |
+| 3.6, 3.9 | T4 |
+| 3.7, 3.10 | T7 |
+| 3.8 | T7 (amount and address), T8 (QR code and countdown) |
+| 4.1, 4.2 | T2, T3 |
+| 4.3, 4.4, 4.5 | T2 |
+| 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9 | T4 |
+| 5.10 | T1 |
+| 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.10, 6.11, 6.12, 6.15 | T6 |
+| 6.7, 6.8, 6.9 | T6 (state), T7 (warning) |
+| 6.13, 6.14 | T7 |
+| 7.1, 7.4, 7.5 | T8 |
+| 7.2, 7.3 | T6 (server clock and `refresh()`), T8 (countdown) |
+| 8.1, 8.2 | T4 |
+| 8.3, 8.4, 8.5, 8.6 | T8 |
+| 9.1 | T4 |
+| 9.2, 9.3, 9.4 | T7; T8 repeats 9.4 for the QR code and the countdown |
+| 10.1, 10.2, 10.3, 10.4, 10.5, 10.6 | T5 |
+| 11.1 | T8 |
+| 11.2 | T7, T8 |
+| 11.3 | T8 (manual), e2e loop |
+| 11.4 | T4 |
+
+## Tasks
+
+### T1 — Contract
+
+- **Status:** `[ ]`
+- **Traces to:** 5.10; design "Contract"
+- **Depends on:** none
+
+**Objective:** The contract describes the new fields, the channel and the simulator events, and the BFF
+already sends the new fields.
+
+1. **Test (red):** `OpenApiContractTest` covers the additions; its amount check leaves out the simulator's
+   `amount`, which is a choice and not a quantity. `PaymentViewIT` fails until the BFF sends the new fields.
+2. **Implement (green):** `openapi.yaml`, `contracts/events.md`, `npm run api:generate`, and the test fixtures
+   that need `reorg_detected`. The BFF view and its response gain the 3 fields and `HoldReason`, with
+   `null`, `null` and `false`; T4 fills them.
+3. **Verify:** as above.
+4. **Close:** `feat: define the real-time contract`
+
+**Decision log:**
+
+**Outcome:**
+
+### T2 — Domain: amounts, expiration, reorg and duplicates
+
+- **Status:** `[ ]`
+- **Traces to:** 1.1–1.4, 2.2–2.4, 3.1–3.5, 4.1–4.5; design "Domain"
+- **Depends on:** T1
+
+**Objective:** The order applies every transition of requirements 1–4, and rejects the rest.
+
+1. **Test (red):** `PayinTest`: each valid transition with its state, reason and version; every other pair of
+   state and event is rejected, using a transfer with another hash; detection and reorg just before and
+   exactly at the expiration time; an order past its time still confirms and settles; a repeated hash in
+   each state that has a transaction, and after a reorg, both on time and late.
+2. **Implement (green):** the events, `Payin.holdReason` and `Transaction.reverted`. The repository changes only
+   to compile; T3 stores the new data. Add the direct transition of 2.4 to `docs/diagramas.md`
+   (approved on 2026-12-29).
+3. **Verify:** as above. The existing integration tests pass unchanged.
+4. **Close:** `feat(bff): handle late, wrong and reverted payments`
+
+**Decision log:**
+
+**Outcome:**
+
+### T3 — Persistence and expiration job
+
+- **Status:** `[ ]`
+- **Traces to:** 2.1, 3.4, 4.1, 4.2; design "Persistence and expiration"
+- **Depends on:** T2
+
+**Objective:** The new data survives in PostgreSQL, and unpaid orders expire by themselves.
+
+1. **Test (red):**
+   - With PostgreSQL: the new data is read back; after a reorg, a different transfer becomes the current one
+     and the reverted one stays; the reverted transfer detected again updates its own row; a repeated
+     transfer changes no row; `ExpirePayins` expires only overdue `AWAITING_PAYMENT` orders.
+   - With Mockito: `ApplyPayinEventService` does not save an unchanged order; `ExpirePayins` continues after
+     a rejection.
+   - One test turns the job on, with its normal interval: an overdue order expires within 10 seconds.
+2. **Implement (green):** `schema.sql`, the repository, `ApplyPayinEventService`, `ExpirePayins` and its job,
+   turned off for the tests in `src/test/resources/config/application.yml`. The property turns off only this
+   job, not scheduling: T4 needs it. `CreatePayinIT` and `PaymentViewIT` insert transactions with SQL, so
+   they must also set `current_tx_hash`.
+3. **Verify:** as above. Recreating the local database deletes its orders: **ask the user first**.
+4. **Close:** `feat(bff): expire unpaid orders`
+
+**Decision log:**
+
+**Outcome:**
+
+### T4 — SSE channel
+
+- **Status:** `[ ]`
+- **Traces to:** 3.6, 3.9, 5.1–5.9, 8.1, 8.2, 9.1, 11.4; design "Real-time channel (BFF)"
+- **Depends on:** T1, T3
+
+**Objective:** Whoever has the link receives each stored change at once.
+
+1. **Test (red):** first the view, then the channel.
+   - Unit tests of `PaymentUris` and `PaymentViews`; `PaymentViewIT` with the test network explorers.
+   - Unit test of `ApplyPayinEventService`: it publishes after the commit, and nothing if the commit fails or
+     the order comes back unchanged.
+   - `PaymentChannelIT` over real HTTP for 5.1–5.9 and 11.4. With the default heartbeat, the channel is still
+     open after 35 seconds and has received at least two. With a short one, a browser that leaves is released
+     at the next heartbeat and the others keep receiving.
+2. **Implement (green):** the port, the view builders, the SSE adapter, its security rule and the shutdown limit.
+3. **Verify:** as above. Read the channel with `curl -N` through the Angular proxy, and stop the BFF with
+   Ctrl+C while it is open: it ends in about 2 seconds.
+4. **Close:** `feat(bff): push order changes in real time`
+
+**Decision log:**
+
+**Outcome:**
+
+### T5 — Simulator and script scenarios
+
+- **Status:** `[ ]`
+- **Traces to:** 10.1–10.6; design "Contract" (simulator events)
+- **Depends on:** T4
+
+**Objective:** One command reproduces each scenario.
+
+1. **Test (red):** `SimulatorIT`: the events of each scenario lead to the state and reason of 10.3; both
+   repeats arrive through an open channel and change no row; the new 400 and 409 cases.
+   `SimulatorDisabledIT`: no remembered views without `dev`. `simulate-payin.test.mjs`: the events that each of
+   the 9 scenarios sends, the default one and an unknown one.
+2. **Implement (green):** the simulator events, the two remembered views and `--scenario`.
+3. **Verify:** as above, and run the 9 scenarios against the BFF, each with a new order. Then
+   `task-verifier` for T1–T5.
+4. **Close:** `feat: simulate every payment scenario`
+
+**Decision log:**
+
+**Outcome:**
+
+### T6 — `PaymentStore` with reconnection
+
+- **Status:** `[ ]`
+- **Traces to:** 6.1–6.12 (6.7–6.9: state), 6.15, 7.2 and 7.3 (store); design "Frontend"
+- **Depends on:** T1, T4
+
+**Objective:** The page follows the channel, survives losing it and leaves nothing open.
+
+1. **Test (red):** with fake timers and one shared fake `EventSource`, because jsdom has none:
+   - `payment-channel.spec.ts`: each way to lose the channel, silence with and without heartbeats, the waiting
+     times and their reset, and nothing left open after unsubscribing.
+   - `payment.store.spec.ts`: 6.1–6.12, 6.15, `refresh()` and `serverClock`. Failed retries do not restart the
+     polling, and a request still pending when the channel returns cannot bring `stale` back.
+   - The feature 1 tests that poll after the first view now do it with the channel down. Their assertions
+     stay, except those of permanent polling and of stopping at `SETTLED` (8.1 and 8.2 of feature 1).
+2. **Implement (green):** `PaymentChannel`, then the changes in `PaymentStore`. `payment.page.spec.ts` only gains
+   the fake. Add the channel to section 5 of `docs/diagramas.md`.
+3. **Verify:** as above. Follow an order in the browser while the BFF stops and starts.
+4. **Close:** `feat(web): follow payments in real time`
+
+**Decision log:**
+
+**Outcome:**
+
+### T7 — States and notices on the payment page
+
+- **Status:** `[ ]`
+- **Traces to:** 3.7, 3.8, 3.10, 6.7–6.9 (warning), 6.13, 6.14, 9.2–9.4, 11.2; design "Frontend"
+- **Depends on:** T5, T6
+
+**Objective:** The payer knows what happened, why, and whether the data is current.
+
+1. **Test (red):** `payment.page.spec.ts`:
+   - each hold reason, with its text written literally;
+   - after a reorg: the notice and the reference, without the amount, the address or the message that asks to
+     send the payment;
+   - the warning: with the last state kept, on the first request, and gone with the next view;
+   - each new state changes the live region, also when a reorg returns to `AWAITING_PAYMENT`; a new version of
+     the same state does not touch it, checked with a `MutationObserver`;
+   - the reorg, the warning and each reason join the existing cases of axe and of the test environment
+     notice. The `EXPIRED` tests of feature 1 already prove 9.3 and the address in 9.4: keep them.
+2. **Implement (green):** `HOLD_MESSAGES`, the notice, the warning and the live region. The region and the
+   `role="status"` container exist from the first render. `STATUS_PRESENTATION` keeps its texts. Add the
+   reasons to `docs/diagramas.md`, with the texts approved on 2026-12-29.
+3. **Verify:** as above. In the browser: `reorg`, `underpaid`, `overpaid` and `late`; `REVERTED`, with a
+   `REORG` event after `exact`; and the warning, by stopping and starting the BFF. Then close T25 in the
+   `tasks.md` of feature 1, with a reference to this task.
+4. **Close:** `feat(web): explain exceptions and stale data`
+
+**Decision log:**
+
+**Outcome:**
+
+### T8 — Countdown and QR code
+
+- **Status:** `[ ]`
+- **Traces to:** 3.8 and 9.4 (QR code and countdown), 7.1–7.5, 8.3–8.6, 11.1–11.3; design "Frontend"
+- **Depends on:** T6, T7
+
+**Objective:** The payer sees the time left and can scan the payment.
+
+1. **Test (red):** the countdown first, then the QR code.
+   - `expiration-countdown.spec.ts`: each second, a wrong device clock, zero reported once, and no live region.
+   - `payment-qr.spec.ts`: the drawn matrix of a known URI, and its text alternative.
+   - Both specs: a story for every variant, and axe.
+   - `payment.page.spec.ts`, rendered with `DeferBlockBehavior.Playthrough`: Testing Library does not load
+     `@defer` blocks by default, so "no QR code" would pass without proving anything. The QR code appears next
+     to the copyable amount and address; zero asks the BFF once and does not show `EXPIRED`; neither piece
+     appears after a reorg or in `EXPIRED`, even if the response has `payment_uri` and `expires_at`; the
+     countdown is outside the live region of T7; axe with the QR code loaded.
+2. **Implement (green):** `uqr` `0.1.3`, both components and `@defer`, without `on viewport`, which jsdom does not
+   support.
+3. **Verify:** as above, plus `npm run build-storybook` and `npm --prefix frontend run build`, which must
+   list the QR code in its own lazy chunk (8.6). The user scans the QR code, compares it with `payment_uri`,
+   and checks 320 px. Then `task-verifier` for T6–T8.
+4. **Close:** `feat(web): add countdown and payment QR`
+
+**Decision log:**
+
+**Outcome:**
+
+## Open items
+
+- After T8: T26, T27 and T29 of feature 1, then the console (feature 3).
+- **Planning:** the `Workflow` tool was not available, so the steps of `converge-tasks` were followed by
+  hand on 2026-12-29: 8 `planner` agents, one per task, one synthesis and one write.
