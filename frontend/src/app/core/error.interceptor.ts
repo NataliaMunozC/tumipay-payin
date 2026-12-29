@@ -23,11 +23,23 @@ export const errorInterceptor: HttpInterceptorFn = (request, next) => {
 };
 
 function toApiError(failure: HttpErrorResponse, request: HttpRequest<unknown>): ApiError {
-  const body = failure.error as Partial<ErrorBody> | null;
+  const body = readBody(failure.error);
   if (typeof body?.code === 'string' && typeof body.trace_id === 'string') {
     return new ApiError(body.code, body.trace_id, body.field_errors);
   }
   // `traceInterceptor` runs before, so the request carries the id that was sent.
   const sentTraceId = request.headers.get('traceparent')?.split('-')[1];
   return new ApiError(UNKNOWN_ERROR, sentTraceId ?? '');
+}
+
+/** A request that reads text gets its error body unparsed. */
+function readBody(body: unknown): Partial<ErrorBody> | null {
+  if (typeof body !== 'string') {
+    return body as Partial<ErrorBody> | null;
+  }
+  try {
+    return JSON.parse(body) as Partial<ErrorBody> | null;
+  } catch {
+    return null;
+  }
 }

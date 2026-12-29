@@ -53,6 +53,24 @@ describe('errorInterceptor', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  // The generated client reads login and logout as text, so their error body is not parsed.
+  it('maps the BFF error of a request that reads text', () => {
+    let failure: unknown;
+    http
+      .delete('/api/session', { responseType: 'text' })
+      .subscribe({ error: (error: unknown) => (failure = error) });
+
+    backend
+      .expectOne('/api/session')
+      .flush('{"code":"CSRF_INVALID","trace_id":"bff-trace"}', {
+        status: 403,
+        statusText: 'Forbidden',
+      });
+
+    expect((failure as ApiError).code).toBe('CSRF_INVALID');
+    expect((failure as ApiError).traceId).toBe('bff-trace');
+  });
+
   it('maps a network failure to a generic code with the trace id that was sent', () => {
     const { request, traceId, error } = send();
 

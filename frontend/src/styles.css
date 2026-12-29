@@ -12,3 +12,10 @@
     outline-offset: 2px;
   }
 }
+
+@layer components {
+  /* Shared button of docs/design-system.md: a solid pill. */
+  .btn-primary {
+    @apply cursor-pointer rounded-button bg-brand-900 px-6 py-3 font-medium text-white hover:bg-brand-800 aria-disabled:cursor-progress;
+  }
+}

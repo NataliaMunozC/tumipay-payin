@@ -121,3 +121,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se corrigió:** nada después de la primera implementación.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde, y
   veredicto PASS: los casos detectaron 13 variantes con errores a propósito.
+
+### T14 — Login, servicio de sesión y guard (2026-12-29)
+
+- **Generó:** `SessionService`, `sessionGuard`, `LoginPage`, `CreatePayinPage` con cierre de sesión, las
+  rutas diferidas, el estilo de botón y sus tests.
+- **Se corrigió:** un error de T12: en `login` y `logout` el error del BFF llegaba como texto y se
+  perdía su código.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. La prueba manual en
+  Chrome pasó.

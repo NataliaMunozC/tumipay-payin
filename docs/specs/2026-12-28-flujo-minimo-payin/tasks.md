@@ -93,7 +93,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T11** — Simulator script
 - [x] **T12** — HTTP interceptors and error messages
 - [x] **T13** — `toMinorUnits`
-- [ ] **T14** — Login page, session service and guard
+- [x] **T14** — Login page, session service and guard
 - [ ] **T15** — Asset and network selection
 - [ ] **T16** — Order form fields and validation
 - [ ] **T17** — `CreatePayinStore`
@@ -827,7 +827,7 @@ failed before the code existed. `shared/money` has no `Number(`, `parseFloat` or
 
 ### T14 — Login page, session service and guard
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 1.1, 1.3, 1.6 (browser half), 1.7, 11.1, 11.2; design "Frontend services", "Pages";
   `docs/design-system.md`
 - **Depends on:** T7, T12
@@ -859,7 +859,19 @@ session land on the login page.
 
 **Decision log:**
 
-**Outcome:**
+- `SessionService.restore()` is added to the design's interface: the guard and login read the session through it.
+- The app's `SessionService` imports the generated one as `SessionApi`, since both have the same name.
+- Logout with a 401 clears the merchant and counts as done: the session had already ended.
+- The buttons use `aria-disabled` and `exhaustMap` instead of `disabled`, so they keep the focus.
+- Fixed a T12 defect: the generated `login` and `logout` read text, so the BFF error arrived unparsed and
+  became `UNKNOWN_ERROR`. `errorInterceptor` now parses it, with its own test.
+- jsdom does not turn Enter into a click, so `[11.1]` checks a native, focusable button. The e2e loop
+  checks the real keyboard.
+
+**Outcome:** Done on 2026-12-29. `npm run typecheck`, `npm test` and `npm run lint` pass (56
+frontend tests, 3 script tests, 124 BFF unit tests and 98 integration tests). The new specs failed
+before the code existed. Manual check in Chrome, confirmed by the user: login, reload, logout, login
+again without reloading, redirect without a session, and keyboard use.
 
 ### T15 — Asset and network selection
 
