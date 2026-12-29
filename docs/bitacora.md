@@ -39,3 +39,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   debe validar el monto y el vencimiento al detectar y confirmar.
 - **Se validó:** los tests fallaron con `apply` sin implementar y sus 41 casos pasan; `typecheck` y
   `test` en verde.
+
+### T5 — Catálogo de activos y validación de la creación (2026-12-28)
+
+- **Generó:** el catálogo (USDC y USDT en Ethereum y Polygon), `CreatePayinCommand` con su validador y
+  un código estable por campo, y sus tests.
+- **Se corrigió:** nada tras el primer verde. Quedan anotadas las reglas que el spec no fijaba (formato
+  de email, opcionales en blanco) y que T8 debe impedir que Jackson trunque la expiración.
+- **Se validó:** 68 casos fallaron contra el esqueleto y pasan con la implementación; `typecheck` y
+  `test` en verde.

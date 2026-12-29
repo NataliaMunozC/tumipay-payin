@@ -84,7 +84,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T2** — Angular workspace and quality commands
 - [x] **T3** — OpenAPI contract and generated client
 - [x] **T4** — `Payin` state transitions
-- [ ] **T5** — Asset catalog and creation validation
+- [x] **T5** — Asset catalog and creation validation
 - [ ] **T6** — Create each order exactly once
 - [ ] **T7** — Merchant session, XSRF and error format
 - [ ] **T8** — Catalog and order creation endpoints
@@ -423,7 +423,7 @@ with the implementation, including the 28 invalid state and event pairs. `npm ru
 
 ### T5 — Asset catalog and creation validation
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 2.1, 2.5, 3.2, 3.3, 4.1–4.8, 4.10, 4.11, 5.2, 5.3 (application half; 4.3 only for
   invalid formats); design "Application (use cases and ports)"
 - **Depends on:** T3, T4
@@ -453,7 +453,21 @@ invalid field.
 
 **Decision log:**
 
-**Outcome:**
+- The catalog content is in `AssetCatalogConfig` (infrastructure). `AssetCatalog` (application) only
+  queries it, so validation tests use their own catalog.
+- `CreatePayinCommand.validated` returns the command with blank optional fields as null and the default
+  expiration. T6 hashes that result.
+- A blank optional field counts as omitted.
+- The email needs one `@`, no spaces and a dot in the domain. The spec fixes no format; T16 must not be
+  looser without showing this error.
+- A country code that is not two uppercase letters is `INVALID_FORMAT`; an unassigned one is
+  `UNSUPPORTED_VALUE`. A `client_order_id` over 64 characters is `INVALID_FORMAT`.
+- With a missing or unknown asset, the network is checked on its own.
+- `expiration_minutes` arrives as an `Integer`, so T8 must also stop Jackson from truncating `5.5` or
+  reading `"60"` as a number (4.5).
+
+**Outcome:** Done on 2026-12-28. Against the stubs, 68 cases failed; all pass with the implementation
+(77 of `CreatePayinCommandTest` and 2 of `AssetCatalogTest`). `npm run typecheck` and `npm test` pass.
 
 ### T6 — Create each order exactly once
 
