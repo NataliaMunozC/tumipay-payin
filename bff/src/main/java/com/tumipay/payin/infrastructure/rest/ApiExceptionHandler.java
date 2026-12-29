@@ -6,6 +6,7 @@ import com.tumipay.payin.application.FieldErrorCode;
 import com.tumipay.payin.application.IdempotencyKeyReusedException;
 import com.tumipay.payin.application.PayinNotFoundException;
 import com.tumipay.payin.application.ValidationException;
+import com.tumipay.payin.domain.InvalidTransitionException;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -91,6 +92,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(PayinNotFoundException.class)
   ResponseEntity<ApiError> payinNotFound() {
     return respond(HttpStatus.NOT_FOUND, errors.of(ErrorCode.PAYIN_NOT_FOUND));
+  }
+
+  @ExceptionHandler(InvalidTransitionException.class)
+  ResponseEntity<ApiError> invalidTransition() {
+    return respond(HttpStatus.CONFLICT, errors.of(ErrorCode.INVALID_TRANSITION));
   }
 
   @ExceptionHandler(Exception.class)

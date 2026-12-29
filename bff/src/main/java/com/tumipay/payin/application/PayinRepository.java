@@ -19,4 +19,10 @@ public interface PayinRepository {
 
   /** Loads an order and locks it until the current transaction ends. */
   Optional<Payin> findForUpdate(UUID id);
+
+  /**
+   * Stores a changed order and its transaction, with a history entry if the status changed. The
+   * order must have been loaded with {@link #findForUpdate} in the same transaction.
+   */
+  void save(Payin payin);
 }

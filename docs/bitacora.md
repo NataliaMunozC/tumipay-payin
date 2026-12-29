@@ -88,3 +88,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   la URL del explorador, `Referrer-Policy: no-referrer` y `PaymentViewIT`.
 - **Se corrigió:** el test de datos privados pasaba en vacío contra un 401; ahora exige el 200.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck` y `test` en verde.
+
+### T10 — Simulador y transiciones persistidas (2026-12-29)
+
+- **Generó:** `ApplyPayinEvent`, el guardado de la orden con su historial y transacción, el endpoint del
+  simulador (solo `dev`), el 409 `INVALID_TRANSITION`, `SimulatorIT` y `SimulatorDisabledIT`.
+- **Se corrigió:** con confirmaciones simultáneas se perdían 11 de 12, porque `findForUpdate` leía la
+  transacción antigua; ahora bloquea primero y lee después. `task-verifier` rechazó la primera versión
+  porque ningún test probaba la hora del historial.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck` y `test` en verde, sin `@Profile`
+  falla el test de 9.2, y segundo veredicto PASS.

@@ -1,5 +1,7 @@
 package com.tumipay.payin.infrastructure.config;
 
+import com.tumipay.payin.application.ApplyPayinEvent;
+import com.tumipay.payin.application.ApplyPayinEventService;
 import com.tumipay.payin.application.AssetCatalog;
 import com.tumipay.payin.application.BlockExplorers;
 import com.tumipay.payin.application.CreatePayin;
@@ -22,6 +24,12 @@ public class PayinConfig {
   @Bean
   Clock clock() {
     return Clock.systemUTC();
+  }
+
+  @Bean
+  ApplyPayinEvent applyPayinEvent(
+      PayinRepository payins, TransactionRunner transactions, Clock clock) {
+    return new ApplyPayinEventService(payins, transactions, clock);
   }
 
   @Bean

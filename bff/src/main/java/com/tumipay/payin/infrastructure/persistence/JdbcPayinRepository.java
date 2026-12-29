@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -34,10 +35,12 @@ class JdbcPayinRepository implements PayinRepository {
 
   private final JdbcClient jdbc;
   private final AssetCatalog catalog;
+  private final Clock clock;
 
-  JdbcPayinRepository(JdbcClient jdbc, AssetCatalog catalog) {
+  JdbcPayinRepository(JdbcClient jdbc, AssetCatalog catalog, Clock clock) {
     this.jdbc = jdbc;
     this.catalog = catalog;
+    this.clock = clock;
   }
 
   @Override
@@ -117,11 +120,68 @@ class JdbcPayinRepository implements PayinRepository {
 
   @Override
   public Optional<Payin> findForUpdate(UUID id) {
-    // FOR UPDATE OF p: PostgreSQL cannot lock the optional side of an outer join.
-    return jdbc.sql(SELECT_PAYIN + "WHERE p.id = :id FOR UPDATE OF p")
+    // Lock first, read after. In one statement, a transaction that waited for the lock would see
+    // the new order with the old transaction row, and overwrite its confirmations.
+    jdbc.sql("SELECT id FROM payins WHERE id = :id FOR UPDATE")
+        .param("id", id)
+        .query(UUID.class)
+        .optional();
+    return jdbc.sql(SELECT_PAYIN + "WHERE p.id = :id")
         .param("id", id)
         .query((row, number) -> toPayin(row))
         .optional();
+  }
+
+  @Override
+  public void save(Payin payin) {
+    // Before the update, while the latest entry still tells the previous status.
+    jdbc.sql(
+            """
+            INSERT INTO payin_status_history (payin_id, version, status, changed_at)
+            SELECT :id, :version, :status, :changedAt
+            WHERE :status <> (SELECT status FROM payin_status_history
+                              WHERE payin_id = :id ORDER BY version DESC LIMIT 1)
+            """)
+        .param("id", payin.id())
+        .param("version", payin.version())
+        .param("status", payin.status().name())
+        .param("changedAt", clock.instant().atOffset(ZoneOffset.UTC))
+        .update();
+
+    Instant expiresAt = payin.expiresAt();
+    jdbc.sql(
+            """
+            UPDATE payins
+            SET status = :status, version = :version, deposit_address = :address,
+                expires_at = :expiresAt
+            WHERE id = :id
+            """)
+        .param("status", payin.status().name())
+        .param("version", payin.version())
+        .param("address", payin.depositAddress())
+        .param("expiresAt", expiresAt == null ? null : expiresAt.atOffset(ZoneOffset.UTC))
+        .param("id", payin.id())
+        .update();
+
+    Transaction transaction = payin.transaction();
+    if (transaction == null) {
+      return;
+    }
+    // A transfer does not change once observed; only its confirmations do.
+    jdbc.sql(
+            """
+            INSERT INTO transactions (
+              payin_id, tx_hash, block_number, from_address, amount, confirmations)
+            VALUES (:id, :hash, :block, :from, :amount, :confirmations)
+            ON CONFLICT (payin_id, tx_hash) DO UPDATE SET confirmations = EXCLUDED.confirmations
+            """)
+        .param("id", payin.id())
+        .param("hash", transaction.txHash())
+        .param("block", transaction.block())
+        .param("from", transaction.from())
+        .param("amount", new BigDecimal(transaction.amount().value()))
+        .param("confirmations", transaction.confirmations())
+        .update();
   }
 
   private Payin toPayin(ResultSet row) throws SQLException {

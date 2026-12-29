@@ -89,7 +89,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T7** — Merchant session, XSRF and error format
 - [x] **T8** — Catalog and order creation endpoints
 - [x] **T9** — Payment view endpoint
-- [ ] **T10** — Simulator endpoint and persisted transitions
+- [x] **T10** — Simulator endpoint and persisted transitions
 - [ ] **T11** — Simulator script
 - [ ] **T12** — HTTP interceptors and error messages
 - [ ] **T13** — `toMinorUnits`
@@ -666,7 +666,7 @@ with the payment page. Keeping the token out of logs and traces (6.5) stays with
 
 ### T10 — Simulator endpoint and persisted transitions
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 9.1–9.12; design "Simulator adapter", "Follow a payment"
 - **Depends on:** T6, T7
 
@@ -695,7 +695,23 @@ atomically.
 
 **Decision log:**
 
-**Outcome:**
+- `findForUpdate` (T6) now locks the order row first and reads it in a second statement. In one
+  statement, a request that waited for the lock saw the new order with the old transaction row: 12
+  simultaneous confirmations all got 200 and only 1 was stored.
+- `ApplyPayinEvent` and `PayinRepository.save` follow the design. `save` adds a history entry only when
+  the status differs from the latest one, with the time of the BFF clock.
+- The simulator has its own security chain in the `dev` profile, limited to its route, without XSRF or
+  session. `SecurityConfig` did not change.
+- To build `PaymentDetected`, the simulator reads the amount with `findForUpdate` outside a
+  transaction. The amount never changes, so no lock is needed.
+- `type` and `count` errors use `field_errors`: `REQUIRED`, `UNSUPPORTED_VALUE` or `OUT_OF_RANGE`.
+  `count` is ignored for the other types.
+- Nothing activates the `dev` profile yet; T11 or T29 must say how to start the BFF with it.
+
+**Outcome:** Done on 2026-12-29. `npm run typecheck` and `npm test` pass (124 BFF unit tests and 98
+integration tests). The `SimulatorIT` cases failed before the simulator existed. 9.1–9.12 are verified
+against PostgreSQL; 9.13 stays with T11. `task-verifier` rejected the first version, because no test
+proved the time of each history entry (9.11); after adding it, PASS.
 
 ### T11 — Simulator script
 
