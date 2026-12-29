@@ -4,6 +4,7 @@ import com.tumipay.payin.application.DuplicateClientOrderIdException;
 import com.tumipay.payin.application.FieldError;
 import com.tumipay.payin.application.FieldErrorCode;
 import com.tumipay.payin.application.IdempotencyKeyReusedException;
+import com.tumipay.payin.application.PayinNotFoundException;
 import com.tumipay.payin.application.ValidationException;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -85,6 +86,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(DuplicateClientOrderIdException.class)
   ResponseEntity<ApiError> duplicateClientOrderId() {
     return respond(HttpStatus.CONFLICT, errors.of(ErrorCode.DUPLICATE_CLIENT_ORDER_ID));
+  }
+
+  @ExceptionHandler(PayinNotFoundException.class)
+  ResponseEntity<ApiError> payinNotFound() {
+    return respond(HttpStatus.NOT_FOUND, errors.of(ErrorCode.PAYIN_NOT_FOUND));
   }
 
   @ExceptionHandler(Exception.class)

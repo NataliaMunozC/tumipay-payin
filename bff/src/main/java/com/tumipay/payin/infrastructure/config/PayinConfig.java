@@ -1,8 +1,11 @@
 package com.tumipay.payin.infrastructure.config;
 
 import com.tumipay.payin.application.AssetCatalog;
+import com.tumipay.payin.application.BlockExplorers;
 import com.tumipay.payin.application.CreatePayin;
 import com.tumipay.payin.application.CreatePayinService;
+import com.tumipay.payin.application.GetPaymentView;
+import com.tumipay.payin.application.GetPaymentViewService;
 import com.tumipay.payin.application.IdempotencyStore;
 import com.tumipay.payin.application.PayinRepository;
 import com.tumipay.payin.application.ReferenceGenerator;
@@ -19,6 +22,12 @@ public class PayinConfig {
   @Bean
   Clock clock() {
     return Clock.systemUTC();
+  }
+
+  @Bean
+  GetPaymentView getPaymentView(
+      PayinRepository payins, AssetCatalog catalog, BlockExplorers explorers, Clock clock) {
+    return new GetPaymentViewService(payins, catalog, explorers, clock);
   }
 
   @Bean

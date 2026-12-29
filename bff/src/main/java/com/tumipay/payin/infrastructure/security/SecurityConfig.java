@@ -12,6 +12,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -29,8 +30,13 @@ class SecurityConfig {
             // The internal forward to /error must not turn a failure into a 401.
             .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
             .requestMatchers(HttpMethod.POST, "/api/session").permitAll()
+            // The link token is the only credential, and it only reads.
+            .requestMatchers(HttpMethod.GET, "/api/pay/{token}").permitAll()
             .anyRequest().authenticated())
         .csrf(csrf -> csrf.spa())
+        // The path of a payment link holds its token, which must not travel to other sites.
+        .headers(headers -> headers
+            .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
         .securityContext(context -> context.securityContextRepository(contexts))
         // Saving the rejected request would create a session for every anonymous visitor.
         .requestCache(AbstractHttpConfigurer::disable)

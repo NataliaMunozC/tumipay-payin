@@ -81,3 +81,10 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   cambió 5.4 y el contrato para limitarla a 255 caracteres.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck` y `test` en verde, y sin la
   configuración de JSON fallan 4 casos.
+
+### T9 — Endpoint de la vista de pago (2026-12-28)
+
+- **Generó:** `GET /api/pay/{token}` público y de solo lectura, con `PaymentView` armada campo por campo,
+  la URL del explorador, `Referrer-Policy: no-referrer` y `PaymentViewIT`.
+- **Se corrigió:** el test de datos privados pasaba en vacío contra un 401; ahora exige el 200.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck` y `test` en verde.

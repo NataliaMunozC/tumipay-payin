@@ -14,6 +14,9 @@ public interface PayinRepository {
    */
   Payin insert(NewPayin payin);
 
+  /** Loads the order of a payment link, without locking it. */
+  Optional<Payin> findByToken(String token);
+
   /** Loads an order and locks it until the current transaction ends. */
   Optional<Payin> findForUpdate(UUID id);
 }

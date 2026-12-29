@@ -88,7 +88,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T6** — Create each order exactly once
 - [x] **T7** — Merchant session, XSRF and error format
 - [x] **T8** — Catalog and order creation endpoints
-- [ ] **T9** — Payment view endpoint
+- [x] **T9** — Payment view endpoint
 - [ ] **T10** — Simulator endpoint and persisted transitions
 - [ ] **T11** — Simulator script
 - [ ] **T12** — HTTP interceptors and error messages
@@ -623,7 +623,7 @@ spec change; the 2 rejections failed first. `npm run typecheck` and `npm test` p
 
 ### T9 — Payment view endpoint
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 3.4 (payment view), 6.2, 6.3, 6.4, 6.6 (API half), 7.9 (explorer URL); design
   "Payment view"
 - **Depends on:** T6, T7
@@ -649,7 +649,20 @@ spec change; the 2 rejections failed first. `npm run typecheck` and `npm test` p
 
 **Decision log:**
 
-**Outcome:**
+- `BlockExplorers` is apart from `AssetNetwork`, because the catalog endpoint returns that record and
+  would have published a field that the contract does not have.
+- `explorer_url` links to the transaction (`/tx/{hash}`) on etherscan.io or polygonscan.com. It is
+  empty without a transaction.
+- Every `PaymentView` field is always sent, with `null` when it has no value.
+- `Referrer-Policy: no-referrer` is set on every response of the BFF, not only on the public route.
+- Only `GET /api/pay/{token}` is public.
+- `[6.4] … values are absent` also passed against the 401 of the missing endpoint, so it now asserts
+  the 200 first.
+
+**Outcome:** Done on 2026-12-28. The `PaymentViewIT` cases failed before the endpoint existed.
+`npm run typecheck` and `npm test` pass (124 BFF unit tests and 85 integration tests). 3.4 (payment
+view), 6.2–6.4, 6.6 (API half) and 7.9 (explorer URL) are verified over HTTP; their UI halves stay
+with the payment page. Keeping the token out of logs and traces (6.5) stays with T26.
 
 ### T10 — Simulator endpoint and persisted transitions
 

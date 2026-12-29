@@ -24,6 +24,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 class JdbcPayinRepository implements PayinRepository {
 
+  private static final String SELECT_PAYIN =
+      """
+      SELECT p.*, t.tx_hash, t.block_number, t.from_address,
+             t.amount AS tx_amount, t.confirmations
+      FROM payins p
+      LEFT JOIN transactions t ON t.payin_id = p.id
+      """;
+
   private final JdbcClient jdbc;
   private final AssetCatalog catalog;
 
@@ -100,17 +108,17 @@ class JdbcPayinRepository implements PayinRepository {
   }
 
   @Override
+  public Optional<Payin> findByToken(String token) {
+    return jdbc.sql(SELECT_PAYIN + "WHERE p.link_token = :token")
+        .param("token", token)
+        .query((row, number) -> toPayin(row))
+        .optional();
+  }
+
+  @Override
   public Optional<Payin> findForUpdate(UUID id) {
     // FOR UPDATE OF p: PostgreSQL cannot lock the optional side of an outer join.
-    return jdbc.sql(
-            """
-            SELECT p.*, t.tx_hash, t.block_number, t.from_address,
-                   t.amount AS tx_amount, t.confirmations
-            FROM payins p
-            LEFT JOIN transactions t ON t.payin_id = p.id
-            WHERE p.id = :id
-            FOR UPDATE OF p
-            """)
+    return jdbc.sql(SELECT_PAYIN + "WHERE p.id = :id FOR UPDATE OF p")
         .param("id", id)
         .query((row, number) -> toPayin(row))
         .optional();
