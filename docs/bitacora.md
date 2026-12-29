@@ -202,3 +202,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   conteo de tests del BFF en T2b, T18, T19 y T20, que omitía los 124 unitarios.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
   `build-storybook` en verde. Natalia revisó las stories y los errores del formulario en el navegador.
+
+### T22 — `PaymentStore` y polling (2026-12-29)
+
+- **Generó:** `PaymentStore`, que consulta la orden cada 3 segundos, descarta versiones repetidas o
+  anteriores y marca los datos desactualizados, y sus 16 tests.
+- **Se corrigió:** faltaba un test para un error 500 del BFF; lo encontró la verificación. El código ya
+  era correcto.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde, y
+  veredicto PASS. Sin prueba en el navegador, porque aún no tiene interfaz.

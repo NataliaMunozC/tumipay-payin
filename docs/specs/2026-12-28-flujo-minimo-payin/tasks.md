@@ -102,7 +102,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T19** — Order submission, result and BFF errors
 - [x] **T20** — Amount formatting and `amount-display`
 - [x] **T21** — State tokens and `status-badge`
-- [ ] **T22** — `PaymentStore` polling
+- [x] **T22** — `PaymentStore` polling
 - [ ] **T23** — Payment page: link and payment instructions
 - [ ] **T24a** — `confirmation-progress`
 - [ ] **T24b** — Payment page: confirmations and outcome states
@@ -1240,7 +1240,7 @@ The user checked the 8 stories and the field errors in the browser.
 
 ### T22 — `PaymentStore` polling
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 6.3 (polling stops), 8.1–8.6 (state half); design "Frontend services"
 - **Depends on:** T12
 
@@ -1266,7 +1266,19 @@ outdated.
 
 **Decision log:**
 
-**Outcome:**
+- `watch(token)` clears the previous order and cancels its polling with `switchMap`. Versions of two
+  orders cannot be compared, so a lower version of the new one would be ignored.
+- Only the code `PAYIN_NOT_FOUND` means an unknown link. Any other error is a failure: the view is
+  marked as stale and polling goes on.
+- A success clears `stale` even when its version is ignored: the BFF answered, so the view is current.
+- A request that never ends blocks the next polls without a warning. The timeout is left to feature 2
+  (see "Open items").
+
+**Outcome:** Done on 2026-12-29. The new spec failed before the code existed. `typecheck`, `test` and
+`lint` pass (211 frontend and 3 script tests, 124 BFF unit tests and 98 integration tests). The
+independent verification passed. It found that no test covered an error with a BFF code, such as a 500;
+the test was added afterwards and detects that fault. The visible warning of 8.5 and 8.6 is T25, and
+T23 provides the store in the page.
 
 ### T23 — Payment page: link and payment instructions
 
