@@ -14,6 +14,8 @@
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "test:bff": "node scripts/mvnw.mjs verify",
     "lint": "npm --prefix frontend run lint",
-    "api:generate": "npm --prefix frontend run api:generate"
+    "api:generate": "npm --prefix frontend run api:generate",
+    "storybook": "npm --prefix frontend run storybook",
+    "build-storybook": "npm --prefix frontend run build-storybook"
   }
 }

@@ -97,7 +97,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T15** — Asset and network selection
 - [x] **T16** — Order form fields and validation
 - [x] **T17** — `CreatePayinStore`
-- [ ] **T2b** — Storybook setup
+- [x] **T2b** — Storybook setup
 - [ ] **T18** — `address-display` and copy action
 - [ ] **T19** — Order submission, result and BFF errors
 - [ ] **T20** — Amount formatting and `amount-display`
@@ -1007,7 +1007,7 @@ its tests detected 5 versions with deliberate errors. The page does not use the 
 
 ### T2b — Storybook setup
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 12.2 (setup only; no criterion is proven here); design "Shared components
   (`shared/ui`)", "Testing strategy" (Storybook)
 - **Depends on:** T2
@@ -1035,7 +1035,23 @@ component can be documented in the task that creates it.
 
 **Decision log:**
 
-**Outcome:**
+- `browserTarget: frontend:build` is set in both targets. Without it `build-storybook` works, but
+  `storybook` stops with `SB_FRAMEWORK_ANGULAR_0001`. Storybook also takes the global styles, fonts
+  and assets from it, so they are not listed twice.
+- `@angular-devkit/architect` and `@angular-devkit/core` were also installed: they are required peers.
+  `zone.js` and `@angular/animations` are optional peers and were left out.
+- `.storybook/tsconfig.json` type-checks the stories and the Storybook configuration. The build warns
+  that `main.ts` is unused in that compilation; it stays, so that `typecheck` covers it.
+- Storybook telemetry is disabled.
+- `npm audit` reports 14 vulnerabilities in development tools and none in production dependencies.
+- The story writes each Tailwind class in full, because Tailwind does not detect built names.
+- A spacing section was added at the user's request: the test asks for spacing tokens too.
+
+**Outcome:** Done on 2026-12-29. `build-storybook` failed because the script did not exist and
+passes now; `storybook` serves the story. `typecheck`, `test` and `lint` pass (113 frontend, 3 script
+and 98 BFF tests), and the application build contains no story. A temporary broken story made
+`typecheck` and `lint` fail. The user checked the story in the browser and confirmed the buttons,
+spacing, colors and the three Poppins weights.
 
 ### T18 — `address-display` and copy action
 

@@ -155,3 +155,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   detectó el compilador.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde, y los
   tests detectaron 5 variantes con errores a propósito.
+
+### T2b — Configuración de Storybook (2026-12-29)
+
+- **Generó:** Storybook 11.1 para Angular sin addons opcionales, la story `Foundations/Tokens` y los
+  comandos `storybook` y `build-storybook`.
+- **Se corrigió:** el build pasaba, pero `npm run storybook` fallaba porque faltaba `browserTarget`; lo
+  mostró la prueba del servidor. A pedido de Natalia, se agregó la sección de espaciado.
+- **Se validó:** `build-storybook` falló antes de implementar; `typecheck`, `test`, `lint` y
+  `build-storybook` en verde. Natalia revisó la story en el navegador: botones, espaciado,
+  colores y los tres pesos de Poppins.
