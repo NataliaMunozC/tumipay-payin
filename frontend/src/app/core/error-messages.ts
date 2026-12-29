@@ -9,7 +9,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   UNAUTHENTICATED: 'Tu sesión terminó. Vuelve a iniciar sesión.',
   CSRF_INVALID: 'Recarga la página e intenta de nuevo.',
   IDEMPOTENCY_KEY_REUSED: 'Revisa los datos y vuelve a enviar.',
-  DUPLICATE_CLIENT_ORDER_ID: 'Ya existe una orden con este identificador.',
+  DUPLICATE_CLIENT_ORDER_ID: 'Ya existe una orden con ese identificador.',
   PAYIN_NOT_FOUND: 'Este enlace no es válido.',
   INVALID_TRANSITION: 'La orden ya no permite esta operación.',
   INTERNAL_ERROR: GENERIC_MESSAGE,

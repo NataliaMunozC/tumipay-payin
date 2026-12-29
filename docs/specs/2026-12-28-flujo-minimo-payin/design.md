@@ -215,7 +215,7 @@ the locale (3.7).
 ### Frontend services
 
 - **Responsibility:** RxJS receives and transforms; components read readonly signals.
-- **Traces to:** 1.1, 1.3, 1.7, 2.3, 2.4, 2.6, 5.9–5.13, 8.1–8.6, 10.3.
+- **Traces to:** 1.1, 1.3, 1.7, 2.3, 2.4, 2.6, 5.9–5.14, 8.1–8.6, 10.3.
 
 ```ts
 class SessionService {
@@ -231,6 +231,7 @@ class CreatePayinStore {
     | { kind: 'created'; payinId: string; paymentUrl: string }
     | { kind: 'failed'; error: ApiError }>;
   submit(request: CreatePayinRequest): void;
+  reset(): void;
 }
 
 class PaymentStore {
@@ -291,7 +292,7 @@ messages come from `docs/diagramas.md`.
 
 ### Pages
 
-- **Traces to:** 1.1, 1.3, 4.1–4.11, 5.12, 5.13, 6.2, 6.3, 7.1–7.10, 7.12, 11.1–11.6.
+- **Traces to:** 1.1, 1.3, 4.1–4.11, 5.12–5.14, 6.2, 6.3, 7.1–7.10, 7.12, 11.1–11.6.
 
 | Route | Component | Access |
 |---|---|---|
@@ -303,7 +304,7 @@ The payment page always shows, as visible text, "Entorno de prueba: la transacci
 envíes fondos reales." It cannot be dismissed. While an address is shown, the notice sits next to it.
 
 After creating an order, `CreatePayinPage` shows the payment link and the `payin_id`, each with a copy
-button.
+button, and a "Crear otra orden" button that returns to an empty form (5.14).
 
 All routes use `loadComponent`. The payment page announces the state through one `aria-live="polite"`
 region whose text depends only on `status`, so polling does not repeat it. The page sets

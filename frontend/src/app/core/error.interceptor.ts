@@ -3,10 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { Error as ErrorBody } from '../data-access/api/models/error';
-import { ApiError } from './api-error';
-
-/** Code of a failure that the BFF did not describe, such as a lost connection. */
-const UNKNOWN_ERROR = 'UNKNOWN_ERROR';
+import { ApiError, UNKNOWN_ERROR } from './api-error';
 
 /** Turns every HTTP failure into an {@link ApiError}. A 401 opens the login page. */
 export const errorInterceptor: HttpInterceptorFn = (request, next) => {

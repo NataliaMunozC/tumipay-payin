@@ -1,6 +1,6 @@
 # Requirements — Minimal Pay-in Flow (`flujo-minimo-payin`)
 
-**Status:** Approved (2026-12-28)
+**Status:** Approved (2026-12-28; 5.14 added and approved on 2026-12-29)
 **Date:** 2026-12-28
 **Author:** NataliaMunozC
 
@@ -145,6 +145,9 @@ click never charges my customer twice.
 5.12. WHEN an order is created THE SYSTEM SHALL show its payment link with a copy action.
 5.13. WHEN an order is created THE SYSTEM SHALL show its `payin_id` to the merchant with a copy
       action.
+
+5.14. WHEN an order has been created THE SYSTEM SHALL offer an action to create another order, which
+      opens an empty form.
 
 ### Requirement 6 — Payment link
 

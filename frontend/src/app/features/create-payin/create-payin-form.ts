@@ -3,15 +3,19 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
+  input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { merge } from 'rxjs';
+import { ApiError, UNKNOWN_ERROR } from '../../core/api-error';
 import { CatalogService } from '../../core/catalog.service';
 import { errorMessage, fieldErrorMessage } from '../../core/error-messages';
 import { CreatePayinRequest } from '../../data-access/api/models/create-payin-request';
@@ -57,6 +61,17 @@ const COUNTRIES: Option[] = COUNTRY_CODES.map((value) => ({
   value,
   label: `${value} - ${countryNames.of(value) ?? value}`,
 }));
+
+/** The errors that belong to a field, with their message. */
+function fieldErrorsOf({ code, fieldErrors }: ApiError): { field: string; message: string }[] {
+  if (code === 'DUPLICATE_CLIENT_ORDER_ID') {
+    return [{ field: 'client_order_id', message: errorMessage(code) }];
+  }
+  return fieldErrors.map(({ field, code }) => ({
+    field,
+    message: fieldErrorMessage(code),
+  }));
+}
 
 const toOption = (value: string): Option => ({ value, label: value });
 
@@ -119,9 +134,20 @@ const toOption = (value: string): Option => ({ value, label: value });
           }
         </fieldset>
       }
-      <button type="submit" class="btn-primary justify-self-start" [disabled]="!ready()">
-        Crear orden de cobro
-      </button>
+      <div class="grid justify-items-start gap-4">
+        @if (formError(); as message) {
+          <p role="alert">{{ message }}</p>
+        }
+        <!-- While submitting, aria-disabled keeps the focus on the button. -->
+        <button
+          type="submit"
+          class="btn-primary"
+          [disabled]="!ready()"
+          [attr.aria-disabled]="submitting()"
+        >
+          {{ submitLabel() }}
+        </button>
+      </div>
     </form>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -132,6 +158,10 @@ export class CreatePayinForm {
   private readonly fb = inject(NonNullableFormBuilder);
   protected readonly catalog = inject(CatalogService);
 
+  /** Whether the parent is sending a request. */
+  readonly submitting = input(false);
+  /** Why the BFF did not create the last order. Each failure is a new object. */
+  readonly failure = input<ApiError | null>(null);
   /** A valid request. The parent sends it. */
   readonly submitted = output<CreatePayinRequest>();
 
@@ -185,8 +215,32 @@ export class CreatePayinForm {
     return Object.fromEntries(
       this.fields
         .filter(({ control }) => control.invalid)
-        .map(({ id, control }) => [id, fieldErrorMessage(control.getError('code'))]),
+        .map(({ id, control }) => [
+          id,
+          control.getError('message') ?? fieldErrorMessage(control.getError('code')),
+        ]),
     );
+  });
+
+  /** The failure that no field can show. */
+  protected readonly formError = computed(() => {
+    const failure = this.failure();
+    if (!failure) {
+      return null;
+    }
+    const fieldErrors = fieldErrorsOf(failure);
+    const allShown = fieldErrors.length > 0 && fieldErrors.every(({ field }) => this.fieldOf(field));
+    return allShown ? null : errorMessage(failure.code);
+  });
+  protected readonly submitLabel = computed(() => {
+    if (this.submitting()) {
+      return 'Creando orden…';
+    }
+    // The BFF may answer the same request correctly later; the other failures need a change.
+    const code = this.failure()?.code;
+    return code === 'INTERNAL_ERROR' || code === UNKNOWN_ERROR
+      ? 'Reintentar'
+      : 'Crear orden de cobro';
   });
 
   constructor() {
@@ -203,11 +257,18 @@ export class CreatePayinForm {
     merge(asset.valueChanges, network.valueChanges)
       .pipe(takeUntilDestroyed())
       .subscribe(() => amount.updateValueAndValidity());
+
+    effect(() => {
+      const failure = this.failure();
+      if (failure) {
+        untracked(() => this.showOnFields(failure));
+      }
+    });
   }
 
   protected submit(): void {
-    // The disabled button already prevents this in a browser (2.6).
-    if (!this.ready()) {
+    // Without catalog, the disabled button already prevents this in a browser (2.6).
+    if (!this.ready() || this.submitting()) {
       return;
     }
     this.attempted.set(true);
@@ -222,6 +283,22 @@ export class CreatePayinForm {
   protected describedBy(field: Field, error: string | undefined): string | null {
     const ids = [field.hint && `${field.id}-hint`, error && `${field.id}-error`];
     return ids.filter(Boolean).join(' ') || null;
+  }
+
+  /** `setErrors` lasts until the field changes, so a corrected field can be sent again. */
+  private showOnFields(failure: ApiError): void {
+    for (const { field, message } of fieldErrorsOf(failure)) {
+      this.fieldOf(field)?.control.setErrors({ message });
+    }
+    if (this.form.invalid) {
+      this.focusFirstInvalid();
+    }
+  }
+
+  /** The form field of a contract name, such as `payer.email`. */
+  private fieldOf(name: string): Field | undefined {
+    const control = this.form.get(name);
+    return this.fields.find((field) => field.control === control);
   }
 
   private focusFirstInvalid(): void {

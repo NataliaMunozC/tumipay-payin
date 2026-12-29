@@ -174,3 +174,14 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test`, `lint` y
   `build-storybook` en verde. Natalia probó la copia de las 3 stories
   en el navegador.
+
+### T19 — Envío de la orden, resultado y errores del BFF (2026-12-29)
+
+- **Generó:** el envío del formulario, los errores del BFF en cada campo, el reintento, el resultado con
+  el enlace y el `payin_id`, y 14 tests.
+- **Se corrigió:** el mensaje de identificador repetido, que no coincidía con el spec, y un test que no
+  detectaba el `disabled` nativo; lo encontró la verificación. A pedido de Natalia, se agregó "Crear
+  otra orden" como criterio 5.14 del spec.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde, y
+  veredicto PASS. Natalia hizo la prueba manual y vio el error en su campo. El botón "Crear otra
+  orden" se agregó después; Natalia también lo probó en el navegador.

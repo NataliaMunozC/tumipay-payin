@@ -37,6 +37,11 @@ export class CreatePayinStore {
     this.submit$.next(request);
   }
 
+  /** Leaves the created order behind, to start another one. */
+  reset(): void {
+    this.current.set({ kind: 'idle' });
+  }
+
   private create(request: CreatePayinRequest): Observable<CreatePayinState> {
     return this.api.createPayin({ 'Idempotency-Key': this.keyFor(request), body: request }).pipe(
       // The intent is fulfilled: the next submission is another order.

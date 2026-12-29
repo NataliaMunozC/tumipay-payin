@@ -99,7 +99,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T17** — `CreatePayinStore`
 - [x] **T2b** — Storybook setup
 - [x] **T18** — `address-display` and copy action
-- [ ] **T19** — Order submission, result and BFF errors
+- [x] **T19** — Order submission, result and BFF errors
 - [ ] **T20** — Amount formatting and `amount-display`
 - [ ] **T21** — State tokens and `status-badge`
 - [ ] **T22** — `PaymentStore` polling
@@ -165,6 +165,7 @@ all tasks are `Done`; the listed tasks implement it.
 | 5.11 | T17 |
 | 5.12 | T19 |
 | 5.13 | T8 (API), T19 (page) |
+| 5.14 | T19 |
 | 6.1  | T6 |
 | 6.2  | T9 (API), T23 (page) |
 | 6.3  | T9 (API), T22, T23 (message) |
@@ -1007,7 +1008,7 @@ its tests detected 5 versions with deliberate errors. The page does not use the 
 
 ### T2b — Storybook setup
 
-- **Status:** `[~]`
+- **Status:** `[x]`
 - **Traces to:** 12.2 (setup only; no criterion is proven here); design "Shared components
   (`shared/ui`)", "Testing strategy" (Storybook)
 - **Depends on:** T2
@@ -1045,11 +1046,13 @@ component can be documented in the task that creates it.
 - Storybook telemetry is disabled.
 - `npm audit` reports 14 vulnerabilities in development tools and none in production dependencies.
 - The story writes each Tailwind class in full, because Tailwind does not detect built names.
+- A spacing section was added at the user's request: the test asks for spacing tokens too.
 
-**Outcome:** In progress on 2026-12-29. `build-storybook` failed because the script did not exist and
+**Outcome:** Done on 2026-12-29. `build-storybook` failed because the script did not exist and
 passes now; `storybook` serves the story. `typecheck`, `test` and `lint` pass (113 frontend, 3 script
 and 98 BFF tests), and the application build contains no story. A temporary broken story made
-`typecheck` and `lint` fail. Pending: visual check of colors, font and spacing in the browser.
+`typecheck` and `lint` fail. The user checked the story in the browser and confirmed the buttons,
+spacing, colors and the three Poppins weights.
 
 ### T18 — `address-display` and copy action
 
@@ -1095,8 +1098,8 @@ copy action of the 3 stories in the browser. No page uses the component until T1
 
 ### T19 — Order submission, result and BFF errors
 
-- **Status:** `[ ]`
-- **Traces to:** 5.3 (browser half), 5.8 (message), 5.9, 5.12, 5.13, 10.2 (shown on the form), 10.3,
+- **Status:** `[x]`
+- **Traces to:** 5.3 (browser half), 5.8 (message), 5.9, 5.12–5.14, 10.2 (shown on the form), 10.3,
   11.1, 11.2; design "Pages", "Error handling";
   `docs/design-system.md`
 - **Depends on:** T8, T16, T17, T18
@@ -1110,6 +1113,7 @@ recover.
    - `[5.9] submit is disabled while the request is in progress`
    - `[5.12] shows the payment link with a copy action`
    - `[5.13] shows the payin_id with a copy action`
+   - `[5.14] "Crear otra orden" opens an empty form ready to use` (added on 2026-12-29)
    - `[5.3] BFF field errors appear on their controls and the first one gets focus`, including a
      nested `payer` field
    - `[5.8] shows "Ya existe una orden con ese identificador" on that field`
@@ -1129,7 +1133,24 @@ recover.
 
 **Decision log:**
 
-**Outcome:**
+- The form receives `submitting` and the `ApiError`, and decides what each field shows. An error of a
+  field that the form does not have, such as `Idempotency-Key`, appears as the form-level message.
+- A BFF error is set on its control and leaves when that field changes. Until then the form does not
+  send the same data again, because the BFF would reject it again.
+- While submitting, the button uses `aria-disabled`, as in T14: the native attribute would take the
+  focus away from a keyboard user. The form and the store both ignore further submissions.
+- After a network failure or a 500, the submit button reads "Reintentar". The store reuses the key.
+- The message of 5.8 said "este identificador" since T12. It now says "ese", as in the spec.
+- The result replaces the form, so the same order cannot be sent again by mistake. The spec defined no
+  action to create another order, so the user approved criterion 5.14 on 2026-12-29. The focus goes to
+  the page title, because the button that had it disappears.
+
+**Outcome:** Done on 2026-12-29. The 14 new tests failed before the code existed. `typecheck`, `test`
+and `lint` pass (138 frontend, 3 script and 98 BFF tests), and the production build works. The
+independent verification of Checkpoint B passed. It found that the 5.9 test did not notice the native
+`disabled`, because jsdom keeps the focus; an assertion was added. The user did the manual check and
+confirmed the message on the field. The 5.14 button came after both checks; the user then
+tried it in the browser and it works.
 
 ### T20 — Amount formatting and `amount-display`
 
@@ -1179,15 +1200,20 @@ color.
    - `[7.8] only SETTLED uses the success color and the completed label`
    - `[11.2] each text and background pair in tokens.css reaches a 4.5:1 contrast`
    - `[12.3] has one story per PayinStatus`, importing the story file
+   - `field errors use the status-error color and keep their icon and text` (added on 2026-12-29)
    - no axe violations; icons are hidden from assistive technology
 2. **Implement (green):** the state colors of `docs/design-system.md` in `tokens.css`, the labels,
    icons and messages of `docs/diagramas.md`, the `Record<PayinStatus,
    StatusPresentation>`, the component and its story file. Icons are inline SVG, without a new
    dependency. The `CREATED` spinner stops under `prefers-reduced-motion`.
+   The field errors of the forms (`.field-error` and the invalid `.field` border) use `status-error`.
 3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint` && `npm run build-storybook`.
 4. **Close:** `feat(web): add order status badge`
 
 **Decision log:**
+
+- Approved by the user on 2026-12-29, before starting: field errors also use `status-error`, which was
+  defined only for `FAILED`. Record this use in `docs/design-system.md`.
 
 **Outcome:**
 
