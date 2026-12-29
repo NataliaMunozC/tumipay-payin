@@ -1,0 +1,12 @@
+{
+  "name": "payin",
+  "version": "0.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
+  "scripts": {
+    "typecheck": "node scripts/mvnw.mjs test-compile",
+    "test": "node scripts/mvnw.mjs verify"
+  }
+}

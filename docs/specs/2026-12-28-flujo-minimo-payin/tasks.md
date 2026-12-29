@@ -17,21 +17,37 @@ The order aims for a working path as early as possible:
 - **Checkpoint A (after T11):** an order goes from creation to `SETTLED` through the API and script.
 - **Checkpoint B (after T19):** the merchant creates an order in the browser and copies its link.
 - **Checkpoint C (after T24b):** the payer follows that order to `SETTLED` in the browser.
-- **T25–T27 and T29:** announcements, log privacy, error recording and the e2e setup.
+- **T25–T27 and T29 (after feature 2):** announcements, log privacy, error recording and the e2e setup.
 
 ## Preconditions
 
 Not tasks. The developer completes them before T1; versions come from `design.md`.
 
-- [ ] Working copy moved out of OneDrive, because of `node_modules` and build output.
-- [ ] Node.js 24.15 or later in the 24.x line (the machine had 24.13.1 on 2026-12-28).
-- [ ] JDK 21 installed, with `java -version` working in a new terminal (no Java was found on
+- [x] Working copy moved out of OneDrive, because of `node_modules` and build output (confirmed on
+      2026-12-28).
+- [x] Node.js 24.15 or later in the 24.x line (24.15.0 confirmed on 2026-12-28).
+- [x] JDK 21 installed, with `java -version` working in a new terminal (Temurin 21.0.13.1 confirmed on
       2026-12-28). Maven is not needed; the wrapper provides it.
 - [x] Docker running, for PostgreSQL and Testcontainers (confirmed on 2026-12-28).
 
+## Process changes (approved 2026-12-28)
+
+Approved by the user before T1. They change order and verification only; no acceptance criterion and no
+planned test changes.
+
+| # | Change | Reason |
+|---|---|---|
+| 1 | Order: T1, T2, T3, then T4 to T11 (Checkpoint A). T2b moves to just before T18. | T18 is the first task that needs Storybook, and nothing before Checkpoint A does. |
+| 2 | T25, T26, T27 and T29 run after feature 2 and close before the console starts. They remain mandatory. | The working flow and the hard cases of feature 2 come first, given the deadline of 2026-12-30. |
+| 3 | `task-verifier` runs per task only for T6, T7, T10, T13 and T22. The others close with `typecheck` and tests, and each checkpoint gets one verification. | Independent review goes where a mistake costs most: idempotency, session, persisted transitions, amounts and polling. |
+| 4 | `docs/bitacora.md` gets one short entry per task. | It keeps the record without slowing each close. |
+
+The criteria that stay open because of change 2, and its deadline, are listed in "Open items".
+
 ## How to use this document
 
-- Work **one task at a time, top to bottom**. Don't start a task until its dependencies are `Done`.
+- Work **one task at a time, in the order of the task overview**. Don't start a task until its
+  dependencies are `Done`.
 - Follow **TDD**: write the failing test, implement until it passes, then verify.
 - Test names start with the criterion they verify, for example
   `[3.2] rejects more decimals than allowed`.
@@ -42,10 +58,12 @@ Not tasks. The developer completes them before T1; versions come from `design.md
 - If the code and the spec disagree, stop. Either the code is fixed or the user approves a change to
   the spec; the spec is never adjusted silently.
 - **To close a task:**
-  1. Run the `task-verifier` subagent with this folder and the task ID. Continue only on PASS.
+  1. Run **Verify**. For T6, T7, T10, T13 and T22, also run the `task-verifier` subagent with this
+     folder and the task ID, and continue only on PASS. At Checkpoints A, B and C, verify the tasks
+     closed since the previous checkpoint.
   2. Fill in the Outcome and mark the task `[x]` here and in the overview.
-  3. Add an entry to `docs/bitacora.md`: what the agent generated, what was corrected, how it was
-     validated.
+  3. Add one short entry to `docs/bitacora.md`: what the agent generated, what was corrected, how it
+     was validated.
   4. Propose one commit with the message in the task's **Close** step. **The user makes every
      commit.** Agents never commit or push, and messages carry no AI attribution.
 - No task writes specs under `e2e/`. After all tasks are `Done`, `/verify-implementation` runs the
@@ -62,9 +80,8 @@ Not tasks. The developer completes them before T1; versions come from `design.md
 
 ## Task overview
 
-- [ ] **T1** — BFF workspace, database schema and root commands
+- [x] **T1** — BFF workspace, database schema and root commands
 - [ ] **T2** — Angular workspace and quality commands
-- [ ] **T2b** — Storybook setup
 - [ ] **T3** — OpenAPI contract and generated client
 - [ ] **T4** — `Payin` state transitions
 - [ ] **T5** — Asset catalog and creation validation
@@ -80,6 +97,7 @@ Not tasks. The developer completes them before T1; versions come from `design.md
 - [ ] **T15** — Asset and network selection
 - [ ] **T16** — Order form fields and validation
 - [ ] **T17** — `CreatePayinStore`
+- [ ] **T2b** — Storybook setup
 - [ ] **T18** — `address-display` and copy action
 - [ ] **T19** — Order submission, result and BFF errors
 - [ ] **T20** — Amount formatting and `amount-display`
@@ -88,6 +106,9 @@ Not tasks. The developer completes them before T1; versions come from `design.md
 - [ ] **T23** — Payment page: link and payment instructions
 - [ ] **T24a** — `confirmation-progress`
 - [ ] **T24b** — Payment page: confirmations and outcome states
+
+After feature 2 and before the console:
+
 - [ ] **T25** — State announcements and outdated-data warning
 - [ ] **T26** — Token privacy and trace id in BFF logs
 - [ ] **T27** — Global error handler
@@ -205,7 +226,7 @@ all tasks are `Done`; the listed tasks implement it.
 
 ### T1 — BFF workspace, database schema and root commands
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** no criterion directly; design "Repository layout", "Versions and toolchain",
   "PostgreSQL schema", and the "Schema" item of the testing strategy
 - **Depends on:** none
@@ -240,7 +261,20 @@ build and test it on Windows and Unix.
 
 **Decision log:**
 
-**Outcome:**
+- The base package is `com.tumipay.payin`; the design leaves it open.
+- `scripts/mvnw.mjs` calls `.\mvnw.cmd` with an explicit path. Without it, `cmd` does not find the
+  wrapper when `NoDefaultCurrentDirectoryInExePath` is set, as on this machine.
+- The Spring Initializr template adds a Grafana test container with the OpenTelemetry starter. It was
+  removed, because this feature has no collector.
+- PostgreSQL is published only on `127.0.0.1`.
+- `SchemaIT` checks the tables before running `schema.sql` again, so it also proves that the
+  application start creates them.
+- `bff/mvnw` needs the executable bit for Unix. Windows does not record it, so it is set when adding
+  the file: `git add --chmod=+x bff/mvnw`.
+
+**Outcome:** Done on 2026-12-28. `SchemaIT` failed without `schema.sql` and passes with it.
+`npm run typecheck` and `npm test` pass, and Maven lists `SchemaIT` as run (1 test). The BFF started
+twice against the same Docker Compose database, with its 4 tables and no errors. Not checked on Unix.
 
 ### T2 — Angular workspace and quality commands
 
@@ -272,38 +306,6 @@ type-check, test and lint it.
 3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint`. Break a template binding on
    purpose, confirm that `typecheck` fails, and restore it.
 4. **Close:** `chore: scaffold angular workspace with quality commands`
-
-**Decision log:**
-
-**Outcome:**
-
-### T2b — Storybook setup
-
-- **Status:** `[ ]`
-- **Traces to:** 12.2 (setup only; no criterion is proven here); design "Shared components
-  (`shared/ui`)", "Testing strategy" (Storybook)
-- **Depends on:** T2
-
-**Objective:** Storybook builds with the application's tokens and Tailwind styles, so each shared
-component can be documented in the task that creates it.
-
-**TDD plan:**
-
-1. **Test (red):** `npm run build-storybook` fails because the script does not exist.
-2. **Implement (green):**
-   - Storybook 11.1 for Angular with the packages it requires, including
-     `@angular-devkit/build-angular` and `@angular/platform-browser-dynamic` in the Angular version of
-     the workspace. No optional addons.
-   - Builder options: load the global styles, set `experimentalZoneless: true`, and set
-     `compodoc: false`, because it is on by default and needs another dependency.
-   - One `Foundations/Tokens` story that shows the tokens of T2 using Tailwind classes.
-   - Root scripts `storybook` and `build-storybook`. Include story files in `typecheck` and `lint`,
-     and keep them out of the application build.
-   - Convention for later tasks: stories live next to their component as `<name>.stories.ts`, and
-     import only types from `@storybook/angular`, so Vitest can import them.
-3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint` && `npm run build-storybook`. Open
-   Storybook and confirm that the story shows the token colors, font and Tailwind spacing.
-4. **Close:** `chore: set up storybook with design tokens`
 
 **Decision log:**
 
@@ -789,6 +791,38 @@ field.
 
 **Outcome:**
 
+### T2b — Storybook setup
+
+- **Status:** `[ ]`
+- **Traces to:** 12.2 (setup only; no criterion is proven here); design "Shared components
+  (`shared/ui`)", "Testing strategy" (Storybook)
+- **Depends on:** T2
+
+**Objective:** Storybook builds with the application's tokens and Tailwind styles, so each shared
+component can be documented in the task that creates it.
+
+**TDD plan:**
+
+1. **Test (red):** `npm run build-storybook` fails because the script does not exist.
+2. **Implement (green):**
+   - Storybook 11.1 for Angular with the packages it requires, including
+     `@angular-devkit/build-angular` and `@angular/platform-browser-dynamic` in the Angular version of
+     the workspace. No optional addons.
+   - Builder options: load the global styles, set `experimentalZoneless: true`, and set
+     `compodoc: false`, because it is on by default and needs another dependency.
+   - One `Foundations/Tokens` story that shows the tokens of T2 using Tailwind classes.
+   - Root scripts `storybook` and `build-storybook`. Include story files in `typecheck` and `lint`,
+     and keep them out of the application build.
+   - Convention for later tasks: stories live next to their component as `<name>.stories.ts`, and
+     import only types from `@storybook/angular`, so Vitest can import them.
+3. **Verify:** `npm run typecheck` && `npm test` && `npm run lint` && `npm run build-storybook`. Open
+   Storybook and confirm that the story shows the token colors, font and Tailwind spacing.
+4. **Close:** `chore: set up storybook with design tokens`
+
+**Decision log:**
+
+**Outcome:**
+
 ### T18 — `address-display` and copy action
 
 - **Status:** `[ ]`
@@ -1179,8 +1213,25 @@ from the README.
 
 ## Open items
 
-- **After T29:** run `/verify-implementation`. It closes the browser-only parts of 9.13, 11.1, 11.2
-  and 11.6.
+- **Feature 1 is not finished** until `/verify-implementation` passes. It runs after T29, because it
+  requires every task to be `Done`.
+- **Deferred tasks:** T25, T26, T27 and T29 close after feature 2 and before the console (feature 3)
+  starts. Deadline: Tuesday 2026-12-29, at night.
+- **Criteria still open because of that order:**
+
+  | Criterion | Pending part | Closed by |
+  |---|---|---|
+  | 6.5 | The link token stays out of BFF logs and browser error records | T26, T27 |
+  | 8.5, 8.6 | The visible outdated-data warning; T22 covers the state | T25 |
+  | 9.13 | The script against the full application, in a browser | T29, then `/verify-implementation` |
+  | 10.5 | The trace id in BFF logs | T26 |
+  | 10.6 | Recording of unhandled browser errors | T27 |
+  | 10.7 | No personal data in BFF logs or browser error records | T26, T27 |
+  | 11.1 | Keyboard use and visible focus in a real browser | T29, then `/verify-implementation` |
+  | 11.2 | axe on real pages, contrast included | T29, then `/verify-implementation` |
+  | 11.3, 11.4 | State announcements, without repeating them | T25 |
+  | 11.6 | The layout at 320 px in a real browser | T29, then `/verify-implementation` |
+
 - **`ON_HOLD` reason:** `docs/diagramas.md` shows a reason, but `PaymentView` has no field for it.
   Feature 2 adds it to the contract.
 - **Wallet checksum:** 4.8 is implemented as `0x` followed by 40 hexadecimal characters. The EIP-55

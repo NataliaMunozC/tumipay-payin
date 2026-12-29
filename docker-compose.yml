@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      # Local development values only.
+      POSTGRES_DB: payin
+      POSTGRES_USER: payin
+      POSTGRES_PASSWORD: payin
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # The PostgreSQL 18 image keeps its data in a subfolder of this path.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payin -d payin"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
