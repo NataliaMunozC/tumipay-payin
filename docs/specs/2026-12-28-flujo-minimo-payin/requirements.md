@@ -125,8 +125,8 @@ click never charges my customer twice.
      validation.
 5.3. IF the BFF finds invalid fields THEN THE SYSTEM SHALL return HTTP 400 with code
      `VALIDATION_ERROR` and one stable code per invalid field.
-5.4. IF a creation request has no `Idempotency-Key` THEN THE SYSTEM SHALL reject it with HTTP 400
-     and code `VALIDATION_ERROR`.
+5.4. IF a creation request has no `Idempotency-Key`, or one longer than 255 characters, THEN THE
+     SYSTEM SHALL reject it with HTTP 400 and code `VALIDATION_ERROR`.
 5.5. WHEN a request repeats a used `Idempotency-Key` with the same data THE SYSTEM SHALL return HTTP
      200 with the original order and the same payment link.
 5.6. IF a request repeats a used `Idempotency-Key` with different data THEN THE SYSTEM SHALL reject

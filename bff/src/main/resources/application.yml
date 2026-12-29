@@ -11,6 +11,10 @@ spring:
       # By default Spring runs schema.sql only on embedded databases.
       mode: always
 
+payin:
+  # Origin of the frontend, used to build the payment links.
+  public-base-url: http://localhost:4200
+
 management:
   otlp:
     metrics:

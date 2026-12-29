@@ -1,9 +1,11 @@
 package com.tumipay.payin.infrastructure.rest;
 
+import com.tumipay.payin.application.FieldError;
 import io.micrometer.tracing.Span;
 import io.micrometer.tracing.Tracer;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -22,7 +24,11 @@ public class ApiErrors {
   }
 
   public ApiError of(ErrorCode code) {
-    return new ApiError(code, traceId());
+    return of(code, List.of());
+  }
+
+  public ApiError of(ErrorCode code, List<FieldError> fieldErrors) {
+    return new ApiError(code, traceId(), fieldErrors);
   }
 
   public void write(HttpServletResponse response, int status, ErrorCode code) throws IOException {

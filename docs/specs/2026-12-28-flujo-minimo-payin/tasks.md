@@ -87,7 +87,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 - [x] **T5** — Asset catalog and creation validation
 - [x] **T6** — Create each order exactly once
 - [x] **T7** — Merchant session, XSRF and error format
-- [ ] **T8** — Catalog and order creation endpoints
+- [x] **T8** — Catalog and order creation endpoints
 - [ ] **T9** — Payment view endpoint
 - [ ] **T10** — Simulator endpoint and persisted transitions
 - [ ] **T11** — Simulator script
@@ -573,7 +573,7 @@ an empty 406 and the exception message reached the Tomcat log.
 
 ### T8 — Catalog and order creation endpoints
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 2.2, 3.4, 5.1–5.6, 5.8, 5.13 (API half); design "API contract"
 - **Depends on:** T6, T7
 
@@ -601,7 +601,25 @@ an empty 406 and the exception message reached the Tomcat log.
 
 **Decision log:**
 
-**Outcome:**
+- Wrong JSON types are rejected globally in `JsonConfig`, not only for `amount`: no number becomes a
+  string, and no string, boolean or decimal becomes an integer (note from T5). T10 gets the same rule.
+- A value of the wrong type also returns `field_errors` with `INVALID_FORMAT` for that field, so that 5.3
+  holds. The planned tests did not cover it; one test was added. Jackson stops at the first such value,
+  so only that field is reported.
+- An empty or blank `Idempotency-Key` counts as missing (5.4).
+- Spec change, approved by the user on 2026-12-28: 5.4 now also rejects a key longer than 255
+  characters. Without the limit, a key of 6000 random characters got a 500, because it does not fit in
+  the primary key index.
+- The public base URL is the property `payin.public-base-url`, set in `application.yml`.
+- `field_errors` is omitted from errors that have no invalid field.
+- `PayinApiIT` uses MockMvc with the security filters; the real cookies are already covered by
+  `SessionIT`.
+
+**Outcome:** Done on 2026-12-28. The 20 planned cases of `PayinApiIT` failed before the controllers
+existed, and the 3 added cases failed before their handler. The 3 cases of the key length were added after the
+spec change; the 2 rejections failed first. `npm run typecheck` and `npm test` pass
+(124 BFF unit tests and 77 integration tests). Without `JsonConfig`, 4 of the type cases fail. 2.2,
+3.4, 5.1–5.6, 5.8 and 5.13 are verified over HTTP; their UI halves stay with T15, T16 and T19.
 
 ### T9 — Payment view endpoint
 

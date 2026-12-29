@@ -88,7 +88,7 @@ paths:
           in: header
           required: true
           description: One UUID per creation intent. Retries with the same data reuse it.
-          schema: { type: string }
+          schema: { type: string, maxLength: 255 }
       requestBody:
         required: true
         content:

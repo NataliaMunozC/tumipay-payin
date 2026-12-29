@@ -71,3 +71,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   agregó el test.
 - **Se validó:** los tests fallaron antes de implementar; `typecheck` y `test` en verde, y segundo
   veredicto PASS.
+
+### T8 — Endpoints de catálogo y creación de órdenes (2026-12-28)
+
+- **Generó:** `GET /api/assets`, `POST /api/payins`, la configuración estricta de JSON, los errores 400 con
+  `field_errors` y 409, y `PayinApiIT`.
+- **Se corrigió:** un tipo JSON incorrecto devolvía 400 sin `field_errors`, contra 5.3. Se agregó el caso
+  al test y se nombra el campo. Además, una `Idempotency-Key` muy larga devolvía 500; con aprobación se
+  cambió 5.4 y el contrato para limitarla a 255 caracteres.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck` y `test` en verde, y sin la
+  configuración de JSON fallan 4 casos.
