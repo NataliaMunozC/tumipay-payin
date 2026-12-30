@@ -464,3 +464,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se corrigió:** nada en la aplicación ni en los tests. Al empezar falló un test del BFF porque la terminal tenía
   definido `SPRING_PROFILES_ACTIVE=dev`; sin esa variable, todo pasa.
 - **Se validó:** GREEN en la primera vuelta, con 12 de 12 tests en escritorio y a 320 px, incluidos los de la feature 1.
+
+### Cierre de calidad, T1: Web Vitals y encabezados de seguridad (2026-12-30)
+
+- **Generó:** la captura de LCP, INP y CLS, la Content-Security-Policy y `e2e/seguridad.spec.ts`.
+- **Se corrigió:** se desactivó el CSS crítico que Angular incrusta en producción, porque necesita un script en línea y
+  la política lo impide.
+- **Se validó:** todas las suites, 16 de 16 e2e, `task-verifier` con 6 fallos introducidos en una copia (detectó 5) y la
+  compilación de producción con la política estricta. El sexto fallo muestra un límite: ningún test automático
+  comprueba la librería real, que se revisó en el navegador. Natalia aprobó el diseño y la dependencia.

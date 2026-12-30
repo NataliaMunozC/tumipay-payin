@@ -47,7 +47,7 @@ BFF en Spring Boot, con sesión en el servidor y cookie `HttpOnly`, `Secure` y `
 
 **Riesgos y compromisos**
 
-- **Un XSS sigue siendo grave:** no roba la cookie, pero puede actuar mientras la página está abierta. Lo previenen la sanitización de Angular y no usar `bypassSecurityTrust*`. **La Content-Security-Policy está pendiente.**
+- **Un XSS sigue siendo grave:** no roba la cookie, pero puede actuar mientras la página está abierta. Lo previenen la sanitización de Angular y no usar `bypassSecurityTrust*`. La Content-Security-Policy es otra barrera: impide los scripts en línea y los de otros sitios.
 - **El token del enlace está en la URL:** quien tenga el enlace ve el estado del pago. Es el propósito del enlace, y por eso solo da lectura.
 - **Sesión en memoria:** reiniciar el BFF cierra las sesiones. Con varias instancias haría falta un almacén compartido, como Spring Session.
 - **`Secure` en local:** Safari puede rechazar la cookie en `http://localhost`. El README lo advierte.
