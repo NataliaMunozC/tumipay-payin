@@ -3,6 +3,7 @@ package com.tumipay.payin.infrastructure.rest;
 import com.tumipay.payin.application.BlockExplorers;
 import com.tumipay.payin.application.GetPayinDetail;
 import com.tumipay.payin.application.ListPayins;
+import com.tumipay.payin.application.PayinNotFoundException;
 import com.tumipay.payin.application.PayinPage;
 import com.tumipay.payin.application.PayinSummary;
 import com.tumipay.payin.domain.HoldReason;
@@ -13,11 +14,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
 import tools.jackson.databind.annotation.JsonNaming;
 
@@ -61,6 +64,7 @@ class ConsolePayinController {
 
   private final ListPayins listPayins;
   private final GetPayinDetail getPayinDetail;
+  private final SsePayinChanges changes;
   private final BlockExplorers explorers;
   private final String publicBaseUrl;
   private final Clock clock;
@@ -68,22 +72,40 @@ class ConsolePayinController {
   ConsolePayinController(
       ListPayins listPayins,
       GetPayinDetail getPayinDetail,
+      SsePayinChanges changes,
       BlockExplorers explorers,
       @Value("${payin.public-base-url}") String publicBaseUrl,
       Clock clock) {
     this.listPayins = listPayins;
     this.getPayinDetail = getPayinDetail;
+    this.changes = changes;
     this.explorers = explorers;
     this.publicBaseUrl = publicBaseUrl;
     this.clock = clock;
   }
 
-  /** The id is read as text: Spring would answer 400 to a malformed UUID, and it is a 404. */
   @GetMapping("/api/payins/{payinId}")
   PayinDetailResponse detail(
       @AuthenticationPrincipal DemoMerchant merchant, @PathVariable String payinId) {
     return PayinDetailResponse.of(
-        getPayinDetail.of(merchant.id(), payinId), publicBaseUrl, explorers);
+        getPayinDetail.of(merchant.id(), parse(payinId)), publicBaseUrl, explorers);
+  }
+
+  @GetMapping(
+      path = "/api/payins/{payinId}/events",
+      produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+  SseEmitter events(
+      @AuthenticationPrincipal DemoMerchant merchant, @PathVariable String payinId) {
+    return changes.open(merchant.id(), parse(payinId));
+  }
+
+  /** Spring would answer 400 to a malformed id, but it belongs to no order: it is a 404. */
+  private static UUID parse(String payinId) {
+    try {
+      return UUID.fromString(payinId);
+    } catch (IllegalArgumentException malformed) {
+      throw new PayinNotFoundException();
+    }
   }
 
   /** The values are read as text, so that an invalid one names its field in the error. */

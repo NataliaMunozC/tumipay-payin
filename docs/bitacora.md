@@ -438,3 +438,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se corrigió:** nada en el código después de los tests.
 - **Se validó:** todas las suites, `task-verifier` con 14 fallos introducidos en una copia, todos detectados, y la
   aplicación real: el saldo subió al acreditar y volvió a su valor con un reorg. Natalia aprobó los textos.
+
+### Consola, T5: tiempo real del detalle (2026-12-30)
+
+- **Generó:** el canal `GET /api/payins/{payin_id}/events`, que solo avisa la versión, y el seguimiento de la orden en
+  el detalle, con consultas cada 3 segundos si el canal se cae. La conexión, el silencio y los reintentos pasaron a
+  código común con la página de pago.
+- **Se corrigió:** `task-verifier` dio FAIL por dos tests débiles, sin errores en la aplicación: uno pasaba aunque los
+  avisos llegaran a otras órdenes, y otro se colgaba en vez de fallar.
+- **Se validó:** todas las suites, los e2e de la feature 1, fallos introducidos en una copia y un recorrido en el
+  navegador que incluyó apagar y encender el BFF.

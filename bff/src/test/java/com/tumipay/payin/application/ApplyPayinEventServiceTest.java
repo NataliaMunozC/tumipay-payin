@@ -38,6 +38,7 @@ class ApplyPayinEventServiceTest {
   private final PayinRepository payins = mock(PayinRepository.class);
   private final Ledger ledger = mock(Ledger.class);
   private final PaymentUpdates updates = mock(PaymentUpdates.class);
+  private final PayinChanges changes = mock(PayinChanges.class);
 
   /** Fails after the work, as a database that rejects the commit. */
   private boolean commitFails;
@@ -47,7 +48,7 @@ class ApplyPayinEventServiceTest {
         @Override
         public <T> T run(Supplier<T> work) {
           T result = work.get();
-          verifyNoInteractions(updates); // Whatever is published, is published after the commit.
+          verifyNoInteractions(updates, changes); // Whatever is published, is published after the commit.
           if (commitFails) {
             throw new IllegalStateException("commit failed");
           }
@@ -68,6 +69,7 @@ class ApplyPayinEventServiceTest {
                   Map.of("POLYGON", 80002L), Map.of("USDC", Map.of("POLYGON", "0xcontract"))),
               clock),
           updates,
+          changes,
           clock);
 
   private Payin stored(Payin payin) {
@@ -110,7 +112,7 @@ class ApplyPayinEventServiceTest {
 
     assertThat(service.apply(detected.id(), DETECT)).isSameAs(detected);
     verify(payins, never()).save(any());
-    verifyNoInteractions(updates);
+    verifyNoInteractions(updates, changes);
   }
 
   @Test
@@ -125,6 +127,16 @@ class ApplyPayinEventServiceTest {
   }
 
   @Test
+  @DisplayName("[F3 6.1] tells the console the id and the new version, after the commit")
+  void tellsTheConsoleTheNewVersion() {
+    UUID id = stored(awaitingPayment()).id();
+
+    service.apply(id, DETECT);
+
+    verify(changes).publish(id, 3);
+  }
+
+  @Test
   @DisplayName("[F2 5.5] publishes nothing if the commit fails")
   void publishesNothingIfTheCommitFails() {
     commitFails = true;
@@ -133,7 +145,7 @@ class ApplyPayinEventServiceTest {
     assertThatThrownBy(() -> service.apply(id, DETECT)).hasMessage("commit failed");
 
     verify(payins).save(any());
-    verifyNoInteractions(updates);
+    verifyNoInteractions(updates, changes);
   }
 
   private static Payin confirmed() {
@@ -170,6 +182,6 @@ class ApplyPayinEventServiceTest {
     assertThatThrownBy(() -> service.apply(id, new PayinEvent.Settled()))
         .hasMessage("ledger failed");
 
-    verifyNoInteractions(updates);
+    verifyNoInteractions(updates, changes);
   }
 }

@@ -21,6 +21,7 @@ public final class ApplyPayinEventService implements ApplyPayinEvent {
   private final TransactionRunner transactions;
   private final PaymentViews views;
   private final PaymentUpdates updates;
+  private final PayinChanges changes;
   private final Clock clock;
 
   public ApplyPayinEventService(
@@ -29,12 +30,14 @@ public final class ApplyPayinEventService implements ApplyPayinEvent {
       TransactionRunner transactions,
       PaymentViews views,
       PaymentUpdates updates,
+      PayinChanges changes,
       Clock clock) {
     this.payins = payins;
     this.ledger = ledger;
     this.transactions = transactions;
     this.views = views;
     this.updates = updates;
+    this.changes = changes;
     this.clock = clock;
   }
 
@@ -44,6 +47,7 @@ public final class ApplyPayinEventService implements ApplyPayinEvent {
     Payin payin = outcome.payin();
     if (outcome.changed()) {
       updates.publish(payin.linkToken(), views.of(payin));
+      changes.publish(payin.id(), payin.version());
     }
     return payin;
   }

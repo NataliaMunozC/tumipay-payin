@@ -32,6 +32,9 @@ public interface ConsoleQueries {
   /** One order with its history, or nothing if the merchant does not have it. */
   Optional<PayinDetail> payin(String merchantId, UUID payinId);
 
+  /** The current version of an order, or nothing if the merchant does not have it. */
+  Optional<Integer> version(String merchantId, UUID payinId);
+
   /** When an order was created, or nothing if the merchant does not have it. */
   Optional<Instant> createdAt(String merchantId, UUID payinId);
 

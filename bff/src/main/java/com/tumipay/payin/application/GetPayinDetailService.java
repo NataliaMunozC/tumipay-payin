@@ -11,15 +11,12 @@ public final class GetPayinDetailService implements GetPayinDetail {
   }
 
   @Override
-  public PayinDetail of(String merchantId, String payinId) {
-    return queries.payin(merchantId, parse(payinId)).orElseThrow(PayinNotFoundException::new);
+  public PayinDetail of(String merchantId, UUID payinId) {
+    return queries.payin(merchantId, payinId).orElseThrow(PayinNotFoundException::new);
   }
 
-  private static UUID parse(String payinId) {
-    try {
-      return UUID.fromString(payinId);
-    } catch (IllegalArgumentException malformed) {
-      throw new PayinNotFoundException();
-    }
+  @Override
+  public int versionOf(String merchantId, UUID payinId) {
+    return queries.version(merchantId, payinId).orElseThrow(PayinNotFoundException::new);
   }
 }

@@ -138,6 +138,15 @@ class JdbcConsoleQueries implements ConsoleQueries {
   }
 
   @Override
+  public Optional<Integer> version(String merchantId, UUID payinId) {
+    return jdbc.sql("SELECT version FROM payins WHERE id = :id AND merchant_id = :merchantId")
+        .param("id", payinId)
+        .param("merchantId", merchantId)
+        .query(Integer.class)
+        .optional();
+  }
+
+  @Override
   public Optional<Instant> createdAt(String merchantId, UUID payinId) {
     return jdbc.sql("SELECT created_at FROM payins WHERE id = :id AND merchant_id = :merchantId")
         .param("id", payinId)

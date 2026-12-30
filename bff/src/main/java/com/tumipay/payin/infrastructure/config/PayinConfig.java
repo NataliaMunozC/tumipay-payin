@@ -19,6 +19,7 @@ import com.tumipay.payin.application.IdempotencyStore;
 import com.tumipay.payin.application.Ledger;
 import com.tumipay.payin.application.ListPayins;
 import com.tumipay.payin.application.ListPayinsService;
+import com.tumipay.payin.application.PayinChanges;
 import com.tumipay.payin.application.PayinRepository;
 import com.tumipay.payin.application.PaymentUpdates;
 import com.tumipay.payin.application.PaymentUris;
@@ -46,8 +47,9 @@ public class PayinConfig {
       TransactionRunner transactions,
       PaymentViews views,
       PaymentUpdates updates,
+      PayinChanges changes,
       Clock clock) {
-    return new ApplyPayinEventService(payins, ledger, transactions, views, updates, clock);
+    return new ApplyPayinEventService(payins, ledger, transactions, views, updates, changes, clock);
   }
 
   @Bean

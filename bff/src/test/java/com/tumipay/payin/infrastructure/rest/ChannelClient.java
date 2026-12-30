@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/** Reads a payment channel over real HTTP, as {@code EventSource} does in the browser. */
+/** Reads a real-time channel over real HTTP, as {@code EventSource} does in the browser. */
 public final class ChannelClient implements AutoCloseable {
 
   public record Message(String event, String id, String data) {
@@ -34,21 +34,38 @@ public final class ChannelClient implements AutoCloseable {
   private final BlockingQueue<Message> messages = new LinkedBlockingQueue<>();
   private volatile boolean ended;
 
-  private ChannelClient(int port, String token) throws IOException, InterruptedException {
-    response = http.send(request(port, token), HttpResponse.BodyHandlers.ofInputStream());
+  private ChannelClient(HttpRequest request) throws IOException, InterruptedException {
+    response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
     Thread.startVirtualThread(this::read);
   }
 
   public static ChannelClient open(int port, String token) throws IOException, InterruptedException {
-    return new ChannelClient(port, token);
+    return new ChannelClient(request(port, token));
+  }
+
+  /** The channel of an order for its merchant, with the {@code Cookie} header of the session. */
+  public static ChannelClient openPayin(int port, String payinId, String cookie)
+      throws IOException, InterruptedException {
+    return new ChannelClient(payinRequest(port, payinId, cookie));
   }
 
   public static HttpRequest request(int port, String token) {
-    return HttpRequest.newBuilder(
-            URI.create("http://localhost:" + port + "/api/pay/" + token + "/events"))
-        .header("Accept", "text/event-stream")
-        .timeout(Duration.ofSeconds(10))
-        .build();
+    return request(port, "/api/pay/" + token + "/events", "");
+  }
+
+  public static HttpRequest payinRequest(int port, String payinId, String cookie) {
+    return request(port, "/api/payins/" + payinId + "/events", cookie);
+  }
+
+  private static HttpRequest request(int port, String path, String cookie) {
+    HttpRequest.Builder request =
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header("Accept", "text/event-stream")
+            .timeout(Duration.ofSeconds(10));
+    if (!cookie.isEmpty()) {
+      request.header("Cookie", cookie);
+    }
+    return request.build();
   }
 
   public int status() {

@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { fireEvent, screen, within } from '@testing-library/angular';
 import { expectNoAxeViolations } from '../../../testing/axe';
+import { FakeEventSource } from '../../../testing/fake-event-source';
 import { errorInterceptor } from '../../core/error.interceptor';
 import { HoldReason } from '../../data-access/api/models/hold-reason';
 import { PayinDetail } from '../../data-access/api/models/payin-detail';
@@ -76,6 +77,9 @@ function local(iso: string, withSeconds = false): string {
 }
 
 describe('PayinDetailPage', () => {
+  beforeEach(() => FakeEventSource.install());
+  afterEach(() => vi.unstubAllGlobals());
+
   async function setup(id = ID) {
     const copy = vi.fn((text: string) => text !== '');
     TestBed.configureTestingModule({
@@ -103,6 +107,8 @@ describe('PayinDetailPage', () => {
 
   const section = (name: string) => within(screen.getByRole('region', { name }));
 
+  const liveRegion = () => document.querySelector('app-payin-detail-page [aria-live="polite"]');
+
   /** The description of a term of the summary. */
   const valueOf = (term: string) =>
     section('Resumen').getByText(term, { selector: 'dt' }).nextElementSibling?.textContent?.trim();
@@ -117,8 +123,7 @@ describe('PayinDetailPage', () => {
   it('[F3 4.1] shows the data of the order', async () => {
     await setupWith(detail());
 
-    const summary = section('Resumen');
-    expect(summary.getByText('Pago detectado')).toBeTruthy();
+    expect(liveRegion()?.textContent?.trim()).toBe('Pago detectado');
     expect(valueOf('Monto')).toBe('1,250.50 USDC');
     expect(valueOf('Red')).toBe('POLYGON');
     expect(valueOf('Confirmaciones')).toBe('3 de 5');
@@ -280,6 +285,32 @@ describe('PayinDetailPage', () => {
 
     expect(screen.getByText('order-2')).toBeTruthy();
     expect(screen.queryByText('order-1')).toBeNull();
+  });
+
+  it('[F3 6.1] [F3 6.7] announces a new state without a reload, and nothing if it is the same', async () => {
+    const { request, stable } = await setup();
+    // It exists before the data: screen readers only announce what changes in it.
+    const region = liveRegion();
+    expect(region?.textContent?.trim()).toBe('');
+    request().flush(detail());
+    await stable();
+    const changed = vi.fn();
+    const observer = new MutationObserver(changed);
+    observer.observe(region!, { subtree: true, childList: true, characterData: true, attributes: true });
+
+    FakeEventSource.latest.send('change', { version: 8 });
+    request().flush(detail({ version: 8, confirmations: 4 }));
+    await stable();
+    expect(valueOf('Confirmaciones')).toBe('4 de 5');
+    expect(changed).not.toHaveBeenCalled();
+
+    FakeEventSource.latest.send('change', { version: 9 });
+    request().flush(detail({ version: 9, confirmations: 5, status: 'CONFIRMED' }));
+    await stable();
+    expect(liveRegion()).toBe(region);
+    expect(region?.textContent?.trim()).toBe('Confirmado, por acreditar');
+    expect(changed).toHaveBeenCalled();
+    observer.disconnect();
   });
 
   it('[F3 8.7] has no axe violations', async () => {

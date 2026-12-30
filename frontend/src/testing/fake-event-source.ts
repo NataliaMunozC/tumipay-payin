@@ -32,7 +32,7 @@ export class FakeEventSource extends EventTarget {
     this.closed = true;
   }
 
-  send(type: 'payment' | 'heartbeat', data: unknown): void {
+  send(type: 'payment' | 'change' | 'heartbeat', data: unknown): void {
     this.sendRaw(type, JSON.stringify(data));
   }
 

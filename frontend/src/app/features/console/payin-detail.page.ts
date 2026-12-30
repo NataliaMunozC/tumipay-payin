@@ -17,6 +17,12 @@ import { PayinDetailStore } from './payin-detail.store';
   template: `
     <div class="mx-auto grid max-w-3xl grid-cols-1 gap-6 p-6">
       <h1 class="text-2xl font-semibold text-brand-900">Detalle de la orden</h1>
+      <!-- It exists from the start: screen readers only announce what changes in it. -->
+      <div aria-live="polite" aria-atomic="true">
+        @if (order(); as order) {
+          <app-status-badge [status]="order.status" />
+        }
+      </div>
 
       @if (store.notFound()) {
         <p>No encontramos esta orden.</p>
@@ -27,7 +33,6 @@ import { PayinDetailStore } from './payin-detail.store';
           aria-labelledby="summary-heading"
         >
           <h2 id="summary-heading" class="text-xl font-semibold text-brand-900">Resumen</h2>
-          <div><app-status-badge [status]="order.status" /></div>
           <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             @if (order.hold_reason; as reason) {
               <div class="sm:col-span-2">

@@ -39,7 +39,7 @@ traces to the requirements and records the decisions made while implementing it.
 - [x] **T2** — List with filters and console layout
 - [x] **T3** — Order detail, without real time
 - [x] **T4** — Exceptions tray and balances screen
-- [ ] **T5** — Real time of the detail
+- [x] **T5** — Real time of the detail
 - [ ] **T6** — States of the views and accessibility
 
 ## Requirements coverage
@@ -369,7 +369,7 @@ insuficiente"; no axe violations at 1280 px and no horizontal scroll of the page
 
 ### T5 — Real time of the detail
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 4.7 (stop), 6.1–6.7, 7.2; design "BFF" (`PayinChanges`), "Frontend" (`event-channel.ts`)
 - **Depends on:** T3
 
@@ -418,7 +418,25 @@ insuficiente"; no axe violations at 1280 px and no horizontal scroll of the page
 
 **Decision log:**
 
-**Outcome:**
+- `GetPayinDetail` now receives a `UUID`, and the controller turns a malformed id into the 404 for both routes.
+- The state of the order moved from the summary to a live region under the heading, which exists before the data.
+  One assertion of T3 looks for it there now.
+- A newer version cancels the pending request, whose response could be older, and asks again.
+- If the first request fails, the page repeats it every 3 seconds, as the payment page does.
+- `FAILED` does not close the channel, unlike the payment page: the requirements only stop it when leaving or with
+  a 404.
+- The development proxy keeps the browser connected when the BFF stops, so the page notices it by the 35 seconds of
+  silence, and only then polls.
+
+**Outcome:** Done on 2026-12-30, verified by `task-verifier` (PASS, after a first FAIL). The open detail follows its
+order through its own channel, which sends only the version, and polls every 3 seconds while that channel is down.
+198 unit and 202 integration tests in the BFF, 485 in the frontend and 21 of the scripts pass, and the e2e suite
+passes 6/6. The payment channel tests passed without any change after the extraction. The first check found no
+defect in the application, but two weak tests in `PayinChannelIT`: one passed even if every change reached every
+channel, and the other hung if an order of another merchant was accepted. Both are fixed, and fail when the fault
+is injected. In the browser, the detail followed the simulator with one request per change and none while idle;
+with the BFF stopped it kept the data and polled; and leaving it closed the channel. The warning that the data may
+be outdated is left to T6.
 
 ### T6 — States of the views and accessibility
 
