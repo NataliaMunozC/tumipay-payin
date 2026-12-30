@@ -20,11 +20,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /** Reads a payment channel over real HTTP, as {@code EventSource} does in the browser. */
-final class ChannelClient implements AutoCloseable {
+public final class ChannelClient implements AutoCloseable {
 
-  record Message(String event, String id, String data) {
+  public record Message(String event, String id, String data) {
 
-    JsonNode json() {
+    public JsonNode json() {
       return new ObjectMapper().readTree(data);
     }
   }
@@ -39,11 +39,11 @@ final class ChannelClient implements AutoCloseable {
     Thread.startVirtualThread(this::read);
   }
 
-  static ChannelClient open(int port, String token) throws IOException, InterruptedException {
+  public static ChannelClient open(int port, String token) throws IOException, InterruptedException {
     return new ChannelClient(port, token);
   }
 
-  static HttpRequest request(int port, String token) {
+  public static HttpRequest request(int port, String token) {
     return HttpRequest.newBuilder(
             URI.create("http://localhost:" + port + "/api/pay/" + token + "/events"))
         .header("Accept", "text/event-stream")
@@ -51,21 +51,21 @@ final class ChannelClient implements AutoCloseable {
         .build();
   }
 
-  int status() {
+  public int status() {
     return response.statusCode();
   }
 
-  HttpHeaders headers() {
+  public HttpHeaders headers() {
     return response.headers();
   }
 
   /** Whether the server ended the channel. */
-  boolean ended() {
+  public boolean ended() {
     return ended;
   }
 
   /** The next message of that type, skipping the others. Fails if none arrives in time. */
-  Message next(String event, Duration limit) throws InterruptedException {
+  public Message next(String event, Duration limit) throws InterruptedException {
     long deadline = System.nanoTime() + limit.toNanos();
     while (true) {
       Message message = messages.poll(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
@@ -78,7 +78,7 @@ final class ChannelClient implements AutoCloseable {
     }
   }
 
-  Message nextPayment() throws InterruptedException {
+  public Message nextPayment() throws InterruptedException {
     return next("payment", Duration.ofSeconds(5));
   }
 

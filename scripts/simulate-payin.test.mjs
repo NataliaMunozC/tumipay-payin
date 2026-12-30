@@ -70,6 +70,114 @@ test('[9.13] sends every event in order and adds confirmations one at a time unt
   assert.match(stdout, /SETTLED/);
 });
 
+/** Replies as the BFF would for an order of two confirmations. */
+async function simulatorWithState(t) {
+  const requests = [];
+  let status = 'CREATED';
+  let confirmations = 0;
+  let exact = true;
+  const apply = {
+    ASSIGN_ADDRESS: () => (status = 'AWAITING_PAYMENT'),
+    DETECT_PAYMENT: ({ amount = 'EXACT' }) => {
+      exact = amount === 'EXACT';
+      status = status === 'EXPIRED' ? 'ON_HOLD' : 'DETECTED';
+    },
+    ADD_CONFIRMATIONS: ({ count }) => {
+      confirmations += count;
+      if (confirmations >= 2) status = exact ? 'CONFIRMED' : 'ON_HOLD';
+    },
+    SETTLE: () => (status = 'SETTLED'),
+    EXPIRE: () => (status = 'EXPIRED'),
+    REORG: () => (status = 'AWAITING_PAYMENT'),
+    FAIL: () => (status = 'FAILED'),
+    REPEAT_PAYMENT: () => {},
+    REPEAT_UPDATE: () => {},
+    REPEAT_PREVIOUS_UPDATE: () => {},
+  };
+  const server = createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    const event = JSON.parse(body);
+    requests.push(event);
+    apply[event.type](event);
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ status, version: 1, confirmations }));
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  return { requests, baseUrl: `http://127.0.0.1:${server.address().port}` };
+}
+
+const assign = { type: 'ASSIGN_ADDRESS' };
+const detect = { type: 'DETECT_PAYMENT' };
+const confirm = { type: 'ADD_CONFIRMATIONS', count: 1 };
+const settle = { type: 'SETTLE' };
+
+const scenarios = {
+  exact: [assign, detect, confirm, confirm, settle],
+  underpaid: [assign, { ...detect, amount: 'LOWER' }, confirm, confirm],
+  overpaid: [assign, { ...detect, amount: 'HIGHER' }, confirm, confirm],
+  late: [assign, { type: 'EXPIRE' }, detect],
+  expired: [assign, { type: 'EXPIRE' }],
+  reorg: [assign, detect, confirm, { type: 'REORG' }],
+  duplicate: [
+    assign,
+    detect,
+    { type: 'REPEAT_PAYMENT' },
+    { type: 'REPEAT_UPDATE' },
+    confirm,
+    confirm,
+    settle,
+  ],
+  'out-of-order': [
+    assign,
+    detect,
+    { type: 'REPEAT_PREVIOUS_UPDATE' },
+    confirm,
+    confirm,
+    settle,
+  ],
+  failed: [assign, detect, confirm, confirm, { type: 'FAIL' }],
+};
+
+for (const [scenario, events] of Object.entries(scenarios)) {
+  test(`[F2 10.3] ${scenario} sends its events in order`, async (t) => {
+    const simulator = await simulatorWithState(t);
+
+    const { exitCode, stderr } = await run(
+      payinId, '--scenario', scenario, '--delay', '0', '--base-url', simulator.baseUrl,
+    );
+
+    assert.equal(stderr, '');
+    assert.equal(exitCode, 0);
+    assert.deepEqual(simulator.requests, events);
+  });
+}
+
+test('[F2 10.4] runs exact when no scenario is given', async (t) => {
+  const simulator = await simulatorWithState(t);
+
+  const { exitCode } = await run(payinId, '--delay', '0', '--base-url', simulator.baseUrl);
+
+  assert.equal(exitCode, 0);
+  assert.deepEqual(simulator.requests, scenarios.exact);
+});
+
+for (const unknown of ['refund', 'toString']) {
+  test(`[F2 10.5] lists the valid scenarios instead of running "${unknown}"`, async (t) => {
+    const simulator = await simulatorWithState(t);
+
+    const { exitCode, stderr } = await run(
+      payinId, '--scenario', unknown, '--delay', '0', '--base-url', simulator.baseUrl,
+    );
+
+    assert.notEqual(exitCode, 0);
+    for (const scenario of Object.keys(scenarios)) assert.ok(stderr.includes(scenario), scenario);
+    assert.equal(simulator.requests.length, 0);
+  });
+}
+
 test('prints the error code and exits with a non-zero status', async (t) => {
   const simulator = await stubSimulator(t, [[409, { code: 'INVALID_TRANSITION' }]]);
 

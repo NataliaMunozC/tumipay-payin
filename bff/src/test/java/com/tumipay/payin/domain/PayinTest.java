@@ -367,6 +367,7 @@ class PayinTest {
 
   static Stream<Payin> withTransfer() {
     return Stream.of(
+        confirmed().apply(FAIL, NOW),
         detected(),
         confirmed(),
         settled(),

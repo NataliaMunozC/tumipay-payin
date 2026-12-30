@@ -1,11 +1,14 @@
 package com.tumipay.payin.infrastructure.simulator;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.tumipay.payin.TestcontainersConfiguration;
 import com.tumipay.payin.application.CreatePayin;
 import com.tumipay.payin.application.CreatePayinCommand;
+import com.tumipay.payin.application.CreateResult;
+import com.tumipay.payin.infrastructure.rest.ChannelClient;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -29,6 +32,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -40,7 +45,7 @@ import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("dev")
 @Import(TestcontainersConfiguration.class)
@@ -52,30 +57,36 @@ class SimulatorIT {
   @Autowired MockMvc mvc;
   @Autowired JdbcClient jdbc;
   @Autowired CreatePayin createPayin;
+  @LocalServerPort int port;
 
   private final ObjectMapper json = new ObjectMapper();
   private UUID id;
+  private String token;
 
   @BeforeEach
   void createOrder() {
+    useNewOrder(AMOUNT);
+  }
+
+  private void useNewOrder(String amount) {
     jdbc.sql("TRUNCATE idempotency_keys, transactions, payin_status_history, payins").update();
-    id =
-        createPayin
-            .create(
-                "demo-merchant",
-                "key-1",
-                new CreatePayinCommand(
-                    "order-1",
-                    AMOUNT,
-                    "USDC",
-                    "ETHEREUM",
-                    "CO",
-                    new CreatePayinCommand.Payer("CC", "1", "Payer", "payer@example.com"),
-                    null,
-                    30,
-                    null,
-                    null))
-            .payinId();
+    CreateResult order =
+        createPayin.create(
+            "demo-merchant",
+            "key-1",
+            new CreatePayinCommand(
+                "order-1",
+                amount,
+                "USDC",
+                "ETHEREUM",
+                "CO",
+                new CreatePayinCommand.Payer("CC", "1", "Payer", "payer@example.com"),
+                null,
+                30,
+                null,
+                null));
+    id = order.payinId();
+    token = order.linkToken();
   }
 
   @Test
@@ -207,7 +218,8 @@ class SimulatorIT {
   @Test
   @DisplayName("[9.1] an unknown order gets 404 PAYIN_NOT_FOUND")
   void rejectsAnUnknownOrder() throws Exception {
-    for (String type : List.of("ASSIGN_ADDRESS", "DETECT_PAYMENT")) {
+    for (String type :
+        List.of("ASSIGN_ADDRESS", "DETECT_PAYMENT", "REPEAT_PAYMENT", "REPEAT_UPDATE")) {
       MockHttpServletResponse response = send(UUID.randomUUID(), "{\"type\":\"" + type + "\"}");
 
       assertThat(response.getStatus()).isEqualTo(404);
@@ -220,7 +232,8 @@ class SimulatorIT {
       delimiter = '|',
       value = {
         "{}                                          | type  | REQUIRED",
-        "{\"type\":\"REORG\"}                        | type  | UNSUPPORTED_VALUE",
+        "{\"type\":\"UNKNOWN\"}                      | type  | UNSUPPORTED_VALUE",
+        "{\"type\":\"DETECT_PAYMENT\",\"amount\":\"HALF\"} | amount | UNSUPPORTED_VALUE",
         "{\"type\":\"ADD_CONFIRMATIONS\"}            | count | REQUIRED",
         "{\"type\":\"ADD_CONFIRMATIONS\",\"count\":0}   | count | OUT_OF_RANGE",
         "{\"type\":\"ADD_CONFIRMATIONS\",\"count\":\"1\"} | count | INVALID_FORMAT",
@@ -235,6 +248,130 @@ class SimulatorIT {
     assertThat(body(response).get("code").asString()).isEqualTo("VALIDATION_ERROR");
     assertThat(body(response).get("field_errors").get(0).get("field").asString()).isEqualTo(field);
     assertThat(body(response).get("field_errors").get(0).get("code").asString()).isEqualTo(code);
+    assertThat(rows()).isEqualTo(before);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({
+    "underpaid, ASSIGN_ADDRESS DETECT_PAYMENT:LOWER ADD_CONFIRMATIONS, ON_HOLD, UNDERPAID, false",
+    "overpaid, ASSIGN_ADDRESS DETECT_PAYMENT:HIGHER ADD_CONFIRMATIONS, ON_HOLD, OVERPAID, false",
+    "exact, ASSIGN_ADDRESS DETECT_PAYMENT:EXACT ADD_CONFIRMATIONS SETTLE, SETTLED, , false",
+    "late, ASSIGN_ADDRESS EXPIRE DETECT_PAYMENT, ON_HOLD, LATE, false",
+    "expired, ASSIGN_ADDRESS EXPIRE, EXPIRED, , false",
+    "reorg, ASSIGN_ADDRESS DETECT_PAYMENT REORG, AWAITING_PAYMENT, , true",
+    "reverted, ASSIGN_ADDRESS DETECT_PAYMENT ADD_CONFIRMATIONS SETTLE REORG, ON_HOLD, REVERTED, false",
+    "failed, ASSIGN_ADDRESS DETECT_PAYMENT ADD_CONFIRMATIONS FAIL, FAILED, , false",
+  })
+  @DisplayName("[F2 10.1] [F2 10.3] the events of each scenario lead to its state and reason")
+  void leadsToTheResultOfEachScenario(
+      String scenario, String events, String status, String reason, boolean reorg)
+      throws Exception {
+    for (String event : events.split(" ")) {
+      String[] parts = event.split(":");
+      String extra =
+          parts.length > 1
+              ? ",\"amount\":\"" + parts[1] + "\""
+              : event.equals("ADD_CONFIRMATIONS") ? ",\"count\":12" : "";
+      assertThat(send(id, "{\"type\":\"" + parts[0] + "\"" + extra + "}").getStatus())
+          .as(event)
+          .isEqualTo(200);
+    }
+
+    JsonNode view =
+        body(mvc.perform(get("/api/pay/{token}", token)).andReturn().getResponse());
+    assertThat(view.get("status").asString()).isEqualTo(status);
+    assertThat(view.get("hold_reason").isNull() ? null : view.get("hold_reason").asString())
+        .isEqualTo(reason);
+    assertThat(view.get("reorg_detected").asBoolean()).isEqualTo(reorg);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"LOWER, -1", "HIGHER, 1"})
+  @DisplayName("[F2 10.1] a wrong amount differs by one minor unit")
+  void differsByOneMinorUnit(String amount, int difference) throws Exception {
+    send(id, "{\"type\":\"ASSIGN_ADDRESS\"}");
+    send(id, "{\"type\":\"DETECT_PAYMENT\",\"amount\":\"" + amount + "\"}");
+
+    assertThat((BigDecimal) transaction().get("amount"))
+        .isEqualByComparingTo(new BigDecimal(AMOUNT).add(BigDecimal.valueOf(difference)));
+  }
+
+  @Test
+  @DisplayName("[F2 10.1] an order of one minor unit cannot receive less: 400 OUT_OF_RANGE")
+  void rejectsALowerPaymentOfOneUnit() throws Exception {
+    useNewOrder("1");
+    send(id, "{\"type\":\"ASSIGN_ADDRESS\"}");
+    List<Object> before = rows();
+
+    MockHttpServletResponse response =
+        send(id, "{\"type\":\"DETECT_PAYMENT\",\"amount\":\"LOWER\"}");
+
+    assertThat(response.getStatus()).isEqualTo(400);
+    JsonNode error = body(response).get("field_errors").get(0);
+    assertThat(error.get("field").asString()).isEqualTo("amount");
+    assertThat(error.get("code").asString()).isEqualTo("OUT_OF_RANGE");
+    assertThat(rows()).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("[F2 4.1] [F2 4.2] REPEAT_PAYMENT changes nothing, except after a reorg")
+  void repeatsThePayment() throws Exception {
+    send(id, "{\"type\":\"ASSIGN_ADDRESS\"}");
+    send(id, "{\"type\":\"DETECT_PAYMENT\"}");
+    List<Object> before = rows();
+    Object hash = transaction().get("tx_hash");
+
+    apply("{\"type\":\"REPEAT_PAYMENT\"}", "DETECTED", 3, 0);
+    assertThat(rows()).isEqualTo(before);
+
+    send(id, "{\"type\":\"REORG\"}");
+    apply("{\"type\":\"REPEAT_PAYMENT\"}", "DETECTED", 5, 0);
+    assertThat(transaction().get("tx_hash")).isEqualTo(hash);
+  }
+
+  @Test
+  @DisplayName("[F2 10.2] sends the last view, or the one before, again without changing any row")
+  void repeatsTheUpdates() throws Exception {
+    try (ChannelClient channel = ChannelClient.open(port, token)) {
+      channel.nextPayment();
+      send(id, "{\"type\":\"ASSIGN_ADDRESS\"}");
+      ChannelClient.Message previous = channel.nextPayment();
+      send(id, "{\"type\":\"DETECT_PAYMENT\"}");
+      ChannelClient.Message last = channel.nextPayment();
+      List<Object> before = rows();
+
+      // Repeating does not count as an update: the views remembered stay the same.
+      apply("{\"type\":\"REPEAT_PREVIOUS_UPDATE\"}", "DETECTED", 3, 0);
+      assertThat(channel.nextPayment()).isEqualTo(previous);
+      apply("{\"type\":\"REPEAT_UPDATE\"}", "DETECTED", 3, 0);
+      assertThat(channel.nextPayment()).isEqualTo(last);
+      apply("{\"type\":\"REPEAT_PREVIOUS_UPDATE\"}", "DETECTED", 3, 0);
+      assertThat(channel.nextPayment()).isEqualTo(previous);
+
+      assertThat(rows()).isEqualTo(before);
+    }
+  }
+
+  @Test
+  @DisplayName("[F2 10.2] a repeat with nothing to repeat gets 409 INVALID_TRANSITION")
+  void rejectsARepeatOfNothing() throws Exception {
+    for (String type : List.of("REPEAT_PAYMENT", "REPEAT_UPDATE", "REPEAT_PREVIOUS_UPDATE")) {
+      assertNothingToRepeat(type);
+    }
+
+    // One update: there is a last one, but none before.
+    send(id, "{\"type\":\"ASSIGN_ADDRESS\"}");
+    assertNothingToRepeat("REPEAT_PREVIOUS_UPDATE");
+    assertThat(send(id, "{\"type\":\"REPEAT_UPDATE\"}").getStatus()).isEqualTo(200);
+  }
+
+  private void assertNothingToRepeat(String type) throws Exception {
+    List<Object> before = rows();
+
+    MockHttpServletResponse response = send(id, "{\"type\":\"" + type + "\"}");
+
+    assertThat(response.getStatus()).as(type).isEqualTo(409);
+    assertThat(body(response).get("code").asString()).isEqualTo("INVALID_TRANSITION");
     assertThat(rows()).isEqualTo(before);
   }
 

@@ -299,3 +299,14 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Cinco errores
   introducidos a propósito en dos copias fueron detectados. Con `curl` se leyó el canal por el proxy de
   Angular, y el BFF se apagó en 2,3 segundos con un canal abierto.
+
+### T5 — Simulador y escenarios (2026-12-29)
+
+- **Generó:** los eventos nuevos del simulador, la repetición de las dos últimas vistas y la opción
+  `--scenario` del script, con sus tests.
+- **Se corrigió:** `task-verifier` revisó T1–T5 y encontró que los tests de T2 no probaban un pago repetido en
+  `FAILED`; se agregó. También avisó de un texto de prueba de Natalia en el botón "Cerrar sesión", que ella
+  quitó.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Cuatro errores
+  introducidos a propósito en una copia fueron detectados. Los 9 escenarios llegaron a su resultado contra un
+  BFF real.

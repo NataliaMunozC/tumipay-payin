@@ -24,7 +24,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
 - [x] **T2** — Domain: amounts, expiration, reorg and duplicates
 - [x] **T3** — Persistence and expiration job
 - [x] **T4** — SSE channel
-- [ ] **T5** — Simulator and script scenarios
+- [x] **T5** — Simulator and script scenarios
 - [ ] **T6** — `PaymentStore` with reconnection
 - [ ] **T7** — States and notices on the payment page
 - [ ] **T8** — Countdown and QR code
@@ -200,7 +200,7 @@ heartbeats, and Ctrl+C stopped the BFF in 2.3 seconds with a channel open.
 
 ### T5 — Simulator and script scenarios
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 10.1–10.6; design "Contract" (simulator events)
 - **Depends on:** T4
 
@@ -217,7 +217,20 @@ heartbeats, and Ctrl+C stopped the BFF in 2.3 seconds with a channel open.
 
 **Decision log:**
 
-**Outcome:**
+- `RecentUpdates` stands between the use cases and the SSE channel. Without the `dev` profile it does not
+  exist, and the updates go straight to the channel.
+- A repeated view goes straight to the channel too: it does not count as a new update.
+- After the BFF restarts there are no remembered views, so repeating one gives 409 until the next change.
+- `failed` fails from `CONFIRMED`: with a transfer sent, the only state that accepts it.
+- `out-of-order` repeats the `AWAITING_PAYMENT` view right after `DETECTED`, so a page that accepted it
+  would visibly go back a step.
+
+**Outcome:** Done on 2026-12-29. 11 script tests failed and the BFF tests did not compile before the code
+existed. `typecheck`, `test` and `lint` pass (287 frontend and 15 script tests, 183 BFF unit tests and 129
+integration tests). Four faults introduced in a copy were detected. The 9 scenarios reached their result
+against a real BFF, and the channel showed the repeated and the older update. `task-verifier` audited T1–T5:
+every traced criterion is verified. It found one state missing in the tests of T2 (a repeated transfer in
+`FAILED`), now added.
 
 ### T6 — `PaymentStore` with reconnection
 
