@@ -7,6 +7,7 @@ import com.tumipay.payin.application.IdempotencyKeyReusedException;
 import com.tumipay.payin.application.PayinNotFoundException;
 import com.tumipay.payin.application.ValidationException;
 import com.tumipay.payin.domain.InvalidTransitionException;
+import com.tumipay.payin.infrastructure.observability.SafeErrors;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -40,6 +41,9 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @Override
   protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body,
       HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+    if (status.is5xxServerError()) {
+      log.error("Unhandled error", SafeErrors.withoutMessages(exception));
+    }
     ErrorCode code = status.is5xxServerError() ? ErrorCode.INTERNAL_ERROR : ErrorCode.VALIDATION_ERROR;
     // The content type is fixed, so that an Accept header without JSON cannot drop the body.
     return ResponseEntity.status(status)
@@ -101,19 +105,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   ResponseEntity<ApiError> unexpected(Exception exception) {
-    // Messages may quote the data of the request, so only types and stack frames are logged.
-    log.error("Unhandled error", withoutMessages(exception));
+    log.error("Unhandled error", SafeErrors.withoutMessages(exception));
     return respond(HttpStatus.INTERNAL_SERVER_ERROR, errors.of(ErrorCode.INTERNAL_ERROR));
   }
 
   private static ResponseEntity<ApiError> respond(HttpStatus status, ApiError error) {
     return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(error);
-  }
-
-  private static Throwable withoutMessages(Throwable error) {
-    Throwable cause = error.getCause() == null ? null : withoutMessages(error.getCause());
-    Throwable copy = new Throwable(error.getClass().getName(), cause);
-    copy.setStackTrace(error.getStackTrace());
-    return copy;
   }
 }

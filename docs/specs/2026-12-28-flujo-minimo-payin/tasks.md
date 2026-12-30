@@ -110,7 +110,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 After feature 2 and before the console:
 
 - [x] **T25** — State announcements and outdated-data warning
-- [ ] **T26** — Token privacy and trace id in BFF logs
+- [x] **T26** — Token privacy and trace id in BFF logs
 - [ ] **T27** — Global error handler
 - [ ] **T29** — Playwright setup and run instructions
 
@@ -1452,7 +1452,7 @@ announcements.
 
 ### T26 — Token privacy and trace id in BFF logs
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 6.5, 10.5, 10.7 (BFF half); design "REST and security adapters", "Token privacy"
 - **Depends on:** T8, T9
 
@@ -1487,8 +1487,19 @@ personal data.
 
 - From T7: Tomcat logs the message of an exception thrown in a servlet filter. A 5xx that Spring
   handles by itself is not logged by `ApiExceptionHandler`. Cover both here.
+- It runs on the branch `feat/cierre-flujo-minimo`, created from `feat/tiempo-real`, so it also covers the
+  real-time channel, which is logged when it opens.
+- The test found two leaks that the plan did not mention. Tomcat writes at INFO the path that it cannot parse,
+  so that logger starts at WARN. The spans of Spring Security, one per filter, record the message of any
+  exception, so they are off.
+- `RequestLogFilter` also answers for an exception of a filter: it logs it without its message, and Tomcat
+  and the span never see it.
+- `http.url` holds the route template in each span, or `UNKNOWN` if no route matched.
 
-**Outcome:**
+**Outcome:** Done on 2026-12-29. 13 of the first 14 tests failed before the change. `typecheck:web`, `lint` and
+all the tests pass (183 unit and 144 integration tests of the BFF, 370 of the frontend, 15 of the scripts).
+Five faults introduced in copies, one of them removing the custom convention, were detected. The user checked
+in the terminal of the BFF that the lines have the route and the trace id, without the token or the payer.
 
 ### T27 — Global error handler
 
@@ -1562,17 +1573,16 @@ from the README.
 
 - **Feature 1 is not finished** until `/verify-implementation` passes. It runs after T29, because it
   requires every task to be `Done`.
-- **Deferred tasks:** T26, T27 and T29 (T25 is done) close after feature 2 and before the console (feature 3)
+- **Deferred tasks:** T27 and T29 (T25 and T26 are done) close after feature 2 and before the console (feature 3)
   starts. Deadline: Tuesday 2026-12-29, at night.
 - **Criteria still open because of that order:**
 
   | Criterion | Pending part | Closed by |
   |---|---|---|
-  | 6.5 | The link token stays out of BFF logs and browser error records | T26, T27 |
+  | 6.5 | The link token stays out of browser error records; T26 covers the BFF logs | T27 |
   | 9.13 | The script against the full application, in a browser | T29, then `/verify-implementation` |
-  | 10.5 | The trace id in BFF logs | T26 |
   | 10.6 | Recording of unhandled browser errors | T27 |
-  | 10.7 | No personal data in BFF logs or browser error records | T26, T27 |
+  | 10.7 | No personal data in browser error records; T26 covers the BFF logs | T27 |
   | 11.1 | Keyboard use and visible focus in a real browser | T29, then `/verify-implementation` |
   | 11.2 | axe on real pages, contrast included | T29, then `/verify-implementation` |
   | 11.6 | The layout at 320 px in a real browser | T29, then `/verify-implementation` |

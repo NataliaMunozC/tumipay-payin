@@ -343,3 +343,14 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   verde. Un lector independiente leyó el QR dibujado, y los errores introducidos a propósito en una copia
   fueron detectados. Natalia aprobó los textos y probó en el navegador la cuenta, el escaneo, los 320 px y la
   llegada a cero.
+
+### T26 de la feature 1 — Privacidad del token y `trace_id` en los logs (2026-12-29)
+
+- **Generó:** una línea de log por petición, con la plantilla de la ruta y el `trace_id`, y el test
+  `LogPrivacyIT`, que revisa los logs y las trazas.
+- **Se corrigió:** el test encontró dos fugas que el plan no mencionaba: Tomcat escribía la ruta que no podía
+  interpretar, y las trazas de Spring Security guardaban el mensaje de las excepciones. También se corrigió el
+  propio test, porque un fallo hacía fallar a los siguientes.
+- **Se validó:** 13 de los 14 tests iniciales fallaron antes de implementar. Todas las suites en verde. Cinco
+  errores introducidos a propósito en copias fueron detectados. Natalia comprobó en la terminal del BFF que
+  las líneas no tienen el token ni datos del pagador.

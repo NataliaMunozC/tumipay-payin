@@ -6,6 +6,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/payin}
     username: ${DB_USERNAME:payin}
     password: ${DB_PASSWORD:payin}
+    hikari:
+      data-source-properties:
+        # Otherwise an exception of PostgreSQL quotes the values of the row.
+        logServerErrorDetail: false
   lifecycle:
     # An open real-time channel never ends by itself; by default the BFF would wait 30 seconds for it.
     timeout-per-shutdown-phase: 2s
@@ -22,13 +26,26 @@ payin:
     heartbeat: 15s
 
 management:
+  observations:
+    enable:
+      # Its spans, one per filter, record the message of any exception that crosses them.
+      "[spring.security]": false
   otlp:
     metrics:
       export:
         # The OpenTelemetry starter exports metrics by default; there is no collector.
         enabled: false
 
+logging:
+  level:
+    # At INFO, Tomcat writes the path that it could not parse, and it may hold a link token.
+    org.apache.coyote.http11: warn
+
 server:
+  tomcat:
+    accesslog:
+      # It would write the real path. RequestLogFilter writes the route instead.
+      enabled: false
   servlet:
     session:
       # Never in the URL, where it would reach logs and history.
