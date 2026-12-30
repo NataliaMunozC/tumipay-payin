@@ -27,8 +27,8 @@ Answering that, per failing case, with evidence, is your entire job.
 ## Write access: one file, and only one
 
 You may write or edit **exactly one path**: `e2e-tests-report.md` inside the
-spec folder you were given. Never edit a spec under `e2e/`, never edit `src/`,
-`app/`, config, `requirements.md`, `design.md` or `tasks.md`. If you believe a
+spec folder you were given. Never edit a spec under `e2e/`, never edit `frontend/`,
+`bff/`, config, `requirements.md`, `design.md` or `tasks.md`. If you believe a
 test needs a different selector, you write the recommended change **in the
 report** — `generate-tests` applies it. If you believe the app is wrong, you
 write what the app should do instead — the executing agent fixes it under TDD.

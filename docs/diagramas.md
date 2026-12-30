@@ -13,6 +13,7 @@ stateDiagram-v2
     CREATED --> FAILED: error no recuperable al asignar
     AWAITING_PAYMENT --> DETECTED: transferencia observada
     AWAITING_PAYMENT --> EXPIRED: vence sin pago
+    AWAITING_PAYMENT --> ON_HOLD: pago detectado después de vencer
     DETECTED --> CONFIRMED: confirmaciones completas y monto exacto
     DETECTED --> ON_HOLD: confirmaciones completas y monto distinto
     DETECTED --> AWAITING_PAYMENT: reorg, orden vigente
@@ -24,12 +25,12 @@ stateDiagram-v2
     EXPIRED --> ON_HOLD: pago tardío
     SETTLED --> ON_HOLD: reorg después de acreditar
  
-    classDef neutro fill:#e5e7eb,stroke:#374151,color:#111827
+    classDef neutro fill:#e5e7eb,stroke:#374151,color:#374151
     classDef espera fill:#e9e6f6,stroke:#3d0f72,color:#3d0f72
     classDef progreso fill:#dbeafe,stroke:#1e40af,color:#1e40af
-    classDef exito fill:#dcfce7,stroke:#15803d,color:#14532d
-    classDef alerta fill:#fef3c7,stroke:#b45309,color:#78350f
-    classDef error fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+    classDef exito fill:#dcfce7,stroke:#15803d,color:#166534
+    classDef alerta fill:#fef3c7,stroke:#b45309,color:#92400e
+    classDef error fill:#fee2e2,stroke:#b91c1c,color:#991b1b
     class CREATED,EXPIRED neutro
     class AWAITING_PAYMENT espera
     class DETECTED,CONFIRMED progreso
@@ -50,8 +51,17 @@ El color nunca va solo: siempre lo acompañan el ícono y el texto.
 | CONFIRMED | Confirmado, por acreditar | Azul | Un check | La red confirmó tu pago. Falta acreditarlo al comercio. | Ver transacción |
 | SETTLED | Pago completado | Verde | Doble check | El pago fue acreditado al comercio. | Ver resumen y transacción |
 | EXPIRED | Vencida | Gris | Reloj tachado | La orden venció. No envíes fondos. Si ya enviaste, contacta a soporte con esta referencia. | Copiar referencia |
-| ON_HOLD | En revisión | Ámbar | Pausa | Tu pago está en revisión: *motivo*. | Copiar referencia |
+| ON_HOLD | En revisión | Ámbar | Pausa | Según el motivo, en la tabla siguiente | Copiar referencia |
 | FAILED | Error | Rojo | Alerta | No pudimos procesar la orden. Contacta a soporte. | Copiar referencia |
+ 
+**Motivos de ON_HOLD:**
+ 
+| Motivo | Texto para el comercio | Mensaje al pagador |
+|---|---|---|
+| UNDERPAID | Pago insuficiente | Tu pago está en revisión: recibimos menos del monto indicado. Contacta a soporte con esta referencia. |
+| OVERPAID | Pago en exceso | Tu pago está en revisión: recibimos más del monto indicado. Contacta a soporte con esta referencia. |
+| LATE | Pago tardío | Tu pago está en revisión: llegó después del vencimiento. Contacta a soporte con esta referencia. |
+| REVERTED | Pago revertido | Tu pago está en revisión: la red revirtió la transferencia. No vuelvas a pagar todavía: contacta a soporte con esta referencia. |
  
 **Regresión por reorg:** al volver a AWAITING_PAYMENT, la página avisa: "La red revirtió la transferencia que habíamos detectado. No vuelvas a pagar todavía: revisa tu wallet o contacta a soporte." La transacción revertida queda en el historial.
  
@@ -158,7 +168,78 @@ flowchart TB
  
 ## 5. Componentes frontend
  
-Pendiente: se dibuja cuando exista el esqueleto de Angular.
+Estado al cerrar T8 de la feature 2. Las flechas van de quien usa a quien es usado.
+ 
+```mermaid
+flowchart TB
+    rutas["<b>Rutas</b><br/>[app.routes.ts]<br/>Carga diferida con loadComponent"]
+ 
+    subgraph features["features: presentación y estado de cada pantalla"]
+        login["<b>LoginPage</b><br/>[Página]<br/>/login"]
+        crear["<b>CreatePayinPage</b><br/>[Página]<br/>/payins/new"]
+        form["<b>CreatePayinForm</b><br/>[Componente]<br/>Campos y validación"]
+        crearStore["<b>CreatePayinStore</b><br/>[Servicio con Signals]<br/>Envío e Idempotency-Key"]
+        pago["<b>PaymentPage</b><br/>[Página pública]<br/>/pay/:token"]
+        pagoStore["<b>PaymentStore</b><br/>[Servicio con Signals]<br/>Canal, polling de respaldo<br/>y descarte por versión"]
+    end
+ 
+    subgraph shared["shared: piezas reutilizables, sin acceso al BFF"]
+        ui["<b>shared/ui</b><br/>[Componentes]<br/>StatusBadge, AmountDisplay,<br/>AddressDisplay, ConfirmationProgress,<br/>ExpirationCountdown, PaymentQr"]
+        money["<b>shared/money</b><br/>[Funciones]<br/>toMinorUnits, formatMinorUnits"]
+    end
+ 
+    subgraph core["core: servicios transversales"]
+        guard["<b>sessionGuard</b><br/>[Guard]<br/>Exige sesión del comercio"]
+        sesion["<b>SessionService</b><br/>[Servicio global]<br/>Comercio con sesión"]
+        catalogo["<b>CatalogService</b><br/>[Servicio]<br/>Activos, redes y decimales"]
+        interceptores["<b>Interceptores HTTP</b><br/>[Funciones]<br/>traceparent y errores"]
+    end
+ 
+    subgraph datos["data-access: acceso a datos"]
+        api["<b>Cliente de la API</b><br/>[Generado desde openapi.yaml]<br/>Tipos y servicios"]
+        canal["<b>PaymentChannel</b><br/>[Servicio global]<br/>EventSource, silencio y reintentos"]
+    end
+ 
+    bff["<b>BFF</b><br/>[Spring Boot]<br/>API REST y canal SSE"]
+ 
+    rutas --> login
+    rutas --> guard
+    guard -->|Con sesión| crear
+    rutas -->|Sin sesión| pago
+    guard --> sesion
+    login --> sesion
+    crear --> sesion
+    crear --> form
+    crear --> crearStore
+    crear --> ui
+    form --> catalogo
+    form --> money
+    pago --> pagoStore
+    pago --> ui
+    ui --> money
+    sesion --> api
+    catalogo --> api
+    crearStore --> api
+    pagoStore --> api
+    pagoStore --> canal
+    canal -->|"EventSource, sin interceptores"| bff
+    api -->|HttpClient| interceptores
+    interceptores -->|"/api, por el proxy de desarrollo"| bff
+ 
+    classDef pagina fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+    classDef servicio fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff
+    classDef apoyo fill:#e9e6f6,stroke:#3d0f72,color:#3d0f72
+    classDef externo fill:#e5e7eb,stroke:#374151,color:#111827
+    class login,crear,form,pago pagina
+    class crearStore,pagoStore,sesion,catalogo,canal servicio
+    class rutas,guard,interceptores,ui,money,api apoyo
+    class bff externo
+```
+ 
+- **Datos en un solo sentido:** el cliente recibe la respuesta, el servicio la expone como signal de solo lectura y la página la muestra. Ninguna página llama al cliente de la API.
+- **Vida de los servicios:** `SessionService` es global. `PaymentStore`, `CreatePayinStore` y `CatalogService` se proveen en su componente y se destruyen con él; así se cierran el canal y el polling al salir. `PaymentChannel` es global, pero no guarda estado: cada suscripción abre y cierra su propia conexión.
+- **Omitido para que se lea:** los mensajes de error de `core`, que usan las páginas y el formulario, y los tipos generados, que usan todas las capas.
+- **Pendiente:** las pantallas de la consola (feature 3).
  
 ## Suposiciones
  

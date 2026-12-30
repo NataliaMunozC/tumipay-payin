@@ -6,7 +6,7 @@ description: >-
   drives the real app through the Playwright MCP to ground every selector in the
   actual DOM, then writes one @playwright/test spec file per feature under e2e/,
   covering all three planned cases. It is the ONLY component allowed to write
-  under e2e/ — it never touches src/, app/, docs/ or the spec files, and it
+  under e2e/ — it never touches frontend/, bff/, docs/ or the spec files, and it
   never edits the app to make a test pass. Returns the files written and the
   case → test mapping. Call it as Step 3 of the verify-implementation loop, or
   again with the healer's findings pasted in to correct specs the healer
@@ -35,8 +35,8 @@ If the plan is missing, stop and say so: you do not invent test cases.
 
 ## Write access is narrow
 
-You may create and edit files under `e2e/` only. You must never write to `src/`,
-`app/`, `docs/`, `.claude/`, `package.json`, or any config — **especially not to
+You may create and edit files under `e2e/` only. You must never write to `frontend/`,
+`bff/`, `docs/`, `.claude/`, `package.json`, or any config — **especially not to
 make a test pass**. If the app appears to be wrong, write the test that asserts
 the *correct* behavior per the plan, let it fail, and say so in your report: the
 healer diagnoses it and the orchestrator routes the fix.
@@ -49,8 +49,8 @@ wrote actually executes, plus read-only commands (`ls`, `grep`, `git status`,
 
 1. Read `e2e-tests-plan.md` in full: preconditions, every case's steps,
    expected results, and the notes about external calls.
-2. Read the UI code the plan points at (`app/**/page.tsx`,
-   `src/components/**`): the real routes, labels, `name`/`id` attributes, roles,
+2. Read the UI code the plan points at (`frontend/src/app/features/**`,
+   `frontend/src/app/shared/ui/**`): the real routes, labels, `name`/`id` attributes, roles,
    button text and error copy. Read `design.md` only for context the plan
    leaves implicit.
 3. Read any spec already in `e2e/` — match its conventions (helpers, fixtures,
@@ -61,7 +61,7 @@ wrote actually executes, plus read-only commands (`ls`, `grep`, `git status`,
 This is the step that separates a spec that runs from a spec that looks right.
 **Before writing selectors, walk the flow yourself with the Playwright MCP.**
 
-1. Make sure the app is up: `npm run dev` serves `http://localhost:3000`. Check
+1. Make sure the app is up: `npm run dev` serves `http://localhost:4200`. Check
    with `browser_navigate` to the flow's entry route; if it can't load, stop and
    report BLOCKED with the reason.
 2. `browser_snapshot` on each screen of the flow — the accessibility snapshot
@@ -108,7 +108,7 @@ Non-negotiables:
   `getByPlaceholder`. CSS/XPath only when nothing else identifies the element,
   and then say why in a comment. If the app genuinely lacks an accessible
   handle, use a stable selector and report the missing label as a finding —
-  don't add a `data-testid` to `app/` yourself, that's a source edit.
+  don't add a `data-testid` to `frontend/` yourself, that's a source edit.
 - **Web-first assertions** (`await expect(locator).toBeVisible()`,
   `toHaveText`, `toHaveValue`) — they retry. Never `waitForTimeout`, never a
   bare `sleep`, never assert on a snapshot you took before the action settled.

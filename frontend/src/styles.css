@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+/* Hides the live region that announces copies. LiveAnnouncer does not load this style itself. */
+@import '@angular/cdk/a11y-prebuilt.css';
+@import './styles/tokens.css';
+
+@layer base {
+  body {
+    background-color: var(--color-brand-50);
+    color: var(--color-brand-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Shared button of docs/design-system.md: a solid pill. */
+  .btn-primary {
+    @apply cursor-pointer rounded-button bg-brand-900 px-6 py-3 font-medium text-white hover:bg-brand-800 aria-disabled:cursor-progress;
+  }
+
+  .btn-primary:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  /* Shared form field of docs/design-system.md. */
+  .field-label {
+    @apply mb-1 block font-medium;
+  }
+
+  .field {
+    @apply w-full rounded-card border border-brand-600 bg-white px-4 py-3;
+  }
+
+  .field[aria-invalid='true'] {
+    @apply border-2 border-status-error;
+  }
+
+  .field-hint {
+    @apply mt-1 text-sm text-muted;
+  }
+
+  .field-error {
+    @apply mt-1 text-sm font-medium text-status-error;
+  }
+}

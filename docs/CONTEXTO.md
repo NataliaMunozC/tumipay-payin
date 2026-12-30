@@ -6,7 +6,6 @@ Traspaso de la fase de brainstorming (27 y 28 de diciembre de 2026). Este archiv
  
 - Prueba técnica de frontend: aplicación Angular (página de pago y consola del comercio) con un BFF en Java y Spring Boot que simula el servicio de Pay-in y la red.
 - Entrega: miércoles 30 de diciembre de 2026, 6:00 pm (Bogotá). Meta interna: 5:00 pm.
-- Sin funciones nuevas después del martes 29 en la noche.
  
 ## Alcance
  
@@ -15,7 +14,7 @@ Traspaso de la fase de brainstorming (27 y 28 de diciembre de 2026). Este archiv
 | Completo | Página de pago con los 8 estados, montos, QR (EIP-681), SSE con polling, aviso de datos desactualizados, reorg, duplicados y desorden, expiración, formulario de creación, simulador |
 | Versión mínima | Listado con filtros en la URL, detalle en tiempo real, ON_HOLD, saldos, Storybook con los 6 componentes, Web Vitals, manejo de errores, `traceparent`, CSP y encabezados de seguridad, carga diferida de rutas y `@defer`, docker-compose con PostgreSQL |
 | Solo documentado | SLI y SLO, dashboards, alertas, Prometheus, Sentry, modelo de CI, estrategia de calidad, Harness Engineering |
-| Fuera | Stellar; opcionales, salvo docker-compose |
+| Fuera | Opcionales, salvo docker-compose |
  
 Lo que quede sin hacer se declara en el README.
  
@@ -39,9 +38,9 @@ ADR obligatorios según la prueba: estado y datos remotos, detección de cambios
 | Estilos | Tailwind CSS con tokens propios y Angular CDK | Experiencia previa con Tailwind; CDK resuelve foco y anuncios |
 | Sesión y CSRF (decidido) | Cookie de sesión `HttpOnly`, `Secure` y `SameSite=Lax`, más token XSRF con el soporte de `HttpClient` | JavaScript no puede leer la sesión; la cookie viaja sola, y `SameSite` y el token cubren el CSRF |
 | Seguridad del BFF (decidido) | Spring Security, dependencia aprobada | Evita programar a mano la sesión y el CSRF |
-| Redes (decidido) | USDC y USDT en Ethereum y Polygon | Stellar aparece en la prueba solo como ejemplo |
- 
-Por decidir: librería para el QR (requiere aprobación).
+| Redes (decidido) | USDC y USDT en Ethereum y Polygon. Stellar queda fuera y se declara en el README | Decidido el 2026-12-29: la prueba cita Stellar solo como ejemplo, y la consola tiene prioridad |
+| Código QR (decidido el 2026-12-29) | `uqr`, con versión exacta. El BFF arma la URI EIP-681 con redes de prueba y contratos inventados | Sin dependencias; permite dibujar el SVG en la plantilla. Los contratos reales podrían mover dinero de verdad |
+| Escenarios del simulador (decidido el 2026-12-29) | Opción `--scenario` del script, un evento a la vez | Reutiliza el endpoint existente y sirve para el video, los e2e y quien evalúa |
  
 ### Sesión
  
@@ -49,12 +48,11 @@ Por decidir: librería para el QR (requiere aprobación).
 - En desarrollo, un proxy une Angular y el BFF en un solo origen. No se configura CORS.
 - La página de pago no usa sesión: el token del enlace solo da lectura.
  
-### Efectos de dejar Stellar fuera
+### Stellar (fuera de alcance desde el 2026-12-29)
  
-- **Memo:** campo opcional en el contrato, sin interfaz, porque Ethereum y Polygon no lo requieren.
-- **7 decimales:** se cubren en los tests de montos, junto con 6 y 18.
-- **Finalidad casi inmediata:** el componente de confirmaciones adapta el mensaje cuando se requiere una sola. Se documenta en Storybook.
-- **README:** se declara como decisión de alcance.
+- **Memo:** en la feature 1 es un campo opcional del contrato, sin interfaz. Se conserva para una versión futura.
+- **7 decimales:** se cubren en los tests de montos desde la feature 1, junto con 6 y 18.
+- **Finalidad casi inmediata:** el componente de confirmaciones adapta el mensaje cuando se requiere una sola. Se documenta en Storybook desde la feature 1.
  
 ### Enlace de pago
  
@@ -67,7 +65,7 @@ Por decidir: librería para el QR (requiere aprobación).
  
 1. **Base y flujo mínimo (`flujo-minimo-payin`):** estructura, contrato, sesión simulada, creación de orden, página de pago con polling y simulador de pago exacto hasta SETTLED.
 2. **Tiempo real y casos difíciles:** duplicados, desorden, reorg, expiración y cuenta regresiva, SSE con reconexión, ON_HOLD, QR y contenido de la página para EXPIRED, ON_HOLD y FAILED.
-3. **Consola:** listado, filtros, detalle, excepciones y saldos.
+3. **Consola:** listado, filtros, detalle, excepciones y saldos. El encabezado con "Cerrar sesión" (ícono en móvil, texto desde 640 px), hoy en `create-payin.page.ts`, pasa a un layout común con `<router-outlet>` para todas las pantallas de la consola.
 4. **Cierre de calidad:** Web Vitals, revisión final de accesibilidad y seguridad, y documentos pendientes.
  
 La calidad no espera a la feature 4: Storybook, axe, `ErrorHandler` global y `traceparent` empiezan en la feature 1, y cada componente compartido se documenta al crearlo.
@@ -106,9 +104,17 @@ Aprobadas el 28 de diciembre de 2026. Se declaran en el README.
 5. **Un solo pago por orden:** no se suman transferencias parciales.
 6. **Inicio de la vigencia:** el tiempo de expiración corre desde que se asigna la dirección, no desde que se crea la orden.
  
+## Pendiente de explicar en el README
+
+- **La dirección de depósito no se asigna sola (2026-12-29).** Una orden nueva queda en "Preparando" (`CREATED`)
+  hasta que el simulador le asigna la dirección, con `scripts/simulate-payin.mjs` (es su primer paso) o con el
+  evento `ASSIGN_ADDRESS`. No es un error ni depende de la vigencia. Motivo: en producción la asigna otro
+  servicio, que puede tardar o fallar, y así se puede mostrar cada estado. Incluir el comando para continuar.
+- **Logs del BFF (2026-12-29).** Salen en la consola en JSON; con el perfil `dev`, en texto.
+
 ## Estado
  
-- [x] Diagramas de estados, flujo, contexto y contenedores (`docs/diagramas.md`)
+- [x] Diagramas de estados, flujo, contexto, contenedores y componentes frontend (`docs/diagramas.md`)
 - [x] Aprobar suposiciones
 - [ ] `toMinorUnits` y sus tests
 - [ ] Spec, OpenAPI y contrato de eventos
@@ -117,5 +123,5 @@ Aprobadas el 28 de diciembre de 2026. Se declaran en el README.
 - [ ] Casos difíciles: duplicados, desorden, reorg, expiración, reconexión
 - [ ] Consola
 - [ ] Storybook, accesibilidad, E2E, observabilidad
-- [ ] ADR, diagrama de componentes frontend, README, video
+- [ ] ADR, README, video
  

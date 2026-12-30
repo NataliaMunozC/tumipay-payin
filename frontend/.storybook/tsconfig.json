@@ -1,0 +1,9 @@
+/* Type-checks the stories and the Storybook configuration. */
+{
+  "extends": "../tsconfig.app.json",
+  "include": [
+    "../src/**/*.stories.ts",
+    "./*.ts"
+  ],
+  "exclude": []
+}

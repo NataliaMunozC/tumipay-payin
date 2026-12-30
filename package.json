@@ -1,0 +1,27 @@
+{
+  "name": "payin",
+  "version": "0.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "typecheck": "npm run typecheck:web && npm run typecheck:bff",
+    "typecheck:web": "npm --prefix frontend run typecheck",
+    "typecheck:bff": "node scripts/mvnw.mjs test-compile",
+    "test": "npm run test:web && npm run test:scripts && npm run test:bff",
+    "test:web": "npm --prefix frontend test",
+    "test:scripts": "node --test \"scripts/*.test.mjs\"",
+    "test:bff": "node scripts/mvnw.mjs verify",
+    "test:e2e": "playwright test",
+    "lint": "npm --prefix frontend run lint",
+    "api:generate": "npm --prefix frontend run api:generate",
+    "storybook": "npm --prefix frontend run storybook",
+    "build-storybook": "npm --prefix frontend run build-storybook"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1"
+  }
+}
