@@ -1,5 +1,7 @@
 package com.tumipay.payin.infrastructure.rest;
 
+import com.tumipay.payin.application.BlockExplorers;
+import com.tumipay.payin.application.GetPayinDetail;
 import com.tumipay.payin.application.ListPayins;
 import com.tumipay.payin.application.PayinPage;
 import com.tumipay.payin.application.PayinSummary;
@@ -10,8 +12,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.PropertyNamingStrategies.SnakeCaseStrategy;
@@ -56,11 +60,30 @@ class ConsolePayinController {
   record Page(List<Summary> items, UUID nextAfter, UUID previousBefore, Instant serverTime) {}
 
   private final ListPayins listPayins;
+  private final GetPayinDetail getPayinDetail;
+  private final BlockExplorers explorers;
+  private final String publicBaseUrl;
   private final Clock clock;
 
-  ConsolePayinController(ListPayins listPayins, Clock clock) {
+  ConsolePayinController(
+      ListPayins listPayins,
+      GetPayinDetail getPayinDetail,
+      BlockExplorers explorers,
+      @Value("${payin.public-base-url}") String publicBaseUrl,
+      Clock clock) {
     this.listPayins = listPayins;
+    this.getPayinDetail = getPayinDetail;
+    this.explorers = explorers;
+    this.publicBaseUrl = publicBaseUrl;
     this.clock = clock;
+  }
+
+  /** The id is read as text: Spring would answer 400 to a malformed UUID, and it is a 404. */
+  @GetMapping("/api/payins/{payinId}")
+  PayinDetailResponse detail(
+      @AuthenticationPrincipal DemoMerchant merchant, @PathVariable String payinId) {
+    return PayinDetailResponse.of(
+        getPayinDetail.of(merchant.id(), payinId), publicBaseUrl, explorers);
   }
 
   /** The values are read as text, so that an invalid one names its field in the error. */

@@ -98,6 +98,14 @@ export const HOLD_MESSAGES: Readonly<Record<HoldReason, string>> = {
     'Tu pago está en revisión: la red revirtió la transferencia. No vuelvas a pagar todavía: contacta a soporte con esta referencia.',
 };
 
+/** What the merchant reads while `ON_HOLD`. Protected, as the table above. */
+export const HOLD_REASON_LABELS: Readonly<Record<HoldReason, string>> = {
+  UNDERPAID: 'Pago insuficiente',
+  OVERPAID: 'Pago en exceso',
+  LATE: 'Pago tardío',
+  REVERTED: 'Pago revertido',
+};
+
 /** What the payer reads while `AWAITING_PAYMENT` after a reorg. Protected, as the table above. */
 export const REORG_MESSAGE =
   'La red revirtió la transferencia que habíamos detectado. No vuelvas a pagar todavía: revisa tu wallet o contacta a soporte.';

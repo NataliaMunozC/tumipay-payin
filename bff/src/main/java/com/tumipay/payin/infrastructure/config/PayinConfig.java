@@ -11,6 +11,8 @@ import com.tumipay.payin.application.ExpirePayins;
 import com.tumipay.payin.application.ExpirePayinsService;
 import com.tumipay.payin.application.GetBalances;
 import com.tumipay.payin.application.GetBalancesService;
+import com.tumipay.payin.application.GetPayinDetail;
+import com.tumipay.payin.application.GetPayinDetailService;
 import com.tumipay.payin.application.GetPaymentView;
 import com.tumipay.payin.application.GetPaymentViewService;
 import com.tumipay.payin.application.IdempotencyStore;
@@ -67,6 +69,11 @@ public class PayinConfig {
   @Bean
   ListPayins listPayins(ConsoleQueries queries, AssetCatalog catalog) {
     return new ListPayinsService(queries, catalog);
+  }
+
+  @Bean
+  GetPayinDetail getPayinDetail(ConsoleQueries queries) {
+    return new GetPayinDetailService(queries);
   }
 
   @Bean

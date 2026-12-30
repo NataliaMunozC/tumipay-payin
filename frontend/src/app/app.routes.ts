@@ -26,6 +26,12 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/create-payin/create-payin.page').then((m) => m.CreatePayinPage),
       },
+      {
+        // After `payins/new`, which would also match.
+        path: 'payins/:id',
+        loadComponent: () =>
+          import('./features/console/payin-detail.page').then((m) => m.PayinDetailPage),
+      },
     ],
   },
 ];

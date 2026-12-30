@@ -162,7 +162,7 @@ describe('console routes', () => {
     return { harness, router: TestBed.inject(Router) };
   }
 
-  it.each(['/payins', '/payins/new', '/'])(
+  it.each(['/payins', '/payins/new', '/payins/some-id', '/'])(
     '[F3 7.1] %s without a session goes to /login',
     async (url) => {
       const { router } = await open(url, false);
@@ -176,6 +176,7 @@ describe('console routes', () => {
     ['/', 'Nueva orden de cobro'],
     ['/payins/new', 'Nueva orden de cobro'],
     ['/payins', 'Órdenes'],
+    ['/payins/some-id', 'Detalle de la orden'],
   ])('[F3 7.3] %s opens "%s" inside the layout', async (url, heading) => {
     await open(url, true);
 

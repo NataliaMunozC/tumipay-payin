@@ -421,3 +421,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   tests más, sin errores en el código.
 - **Se validó:** todas las suites, los e2e de la feature 1, fallos introducidos en una copia y un recorrido en el
   navegador, también con teclado a 320 px.
+
+### Consola, T3: detalle de la orden (2026-12-30)
+
+- **Generó:** `GET /api/payins/{payin_id}` y la pantalla del detalle, con historial, transacciones y datos para
+  soporte.
+- **Se corrigió:** dos errores en los tests propios: una referencia repetida entre comercios y una búsqueda ambigua
+  en la pantalla. El código no cambió por ellos.
+- **Se validó:** todas las suites, `task-verifier` con fallos introducidos en una copia y un recorrido en el navegador
+  con una orden revertida, también a 320 px. Natalia aprobó los textos.

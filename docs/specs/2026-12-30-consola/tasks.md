@@ -37,7 +37,7 @@ traces to the requirements and records the decisions made while implementing it.
 
 - [x] **T1** — Contract, ledger and `GET /api/balances`
 - [x] **T2** — List with filters and console layout
-- [ ] **T3** — Order detail, without real time
+- [x] **T3** — Order detail, without real time
 - [ ] **T4** — Exceptions tray and balances screen
 - [ ] **T5** — Real time of the detail
 - [ ] **T6** — States of the views and accessibility
@@ -262,7 +262,7 @@ back, an unknown position, and the keyboard scroll of the table at 320 px.
 
 ### T3 — Order detail, without real time
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 4.1–4.7, 7.1, 7.2, 7.4, 8.7 (detail); design "Contract" (`PayinDetail`), "Frontend"
 - **Depends on:** T2
 
@@ -307,7 +307,21 @@ back, an unknown position, and the keyboard scroll of the table at 320 px.
 
 **Decision log:**
 
-**Outcome:**
+- The dates of the history include the seconds, because several states can fall in the same minute.
+- In the history the icon of "Preparando" does not spin: it is a past state. `StatusBadge` does not change.
+- A reverted transaction keeps the confirmations that it had, while the order shows 0.
+- Until T6, an error other than the 404 leaves only the heading on the page.
+- The browser check used the Playwright library, because its MCP was not available.
+
+**Outcome:** Done on 2026-12-30, verified by `task-verifier` (PASS), with the texts approved by the user.
+`GET /api/payins/{payin_id}` returns one order of the merchant of the session, with its history in order and all its
+transactions, the current one first. It has exactly the fields of the contract and no data of the payer. An unknown
+id, a malformed one and an order of another merchant give the same 404. The page `/payins/:id` shows it, with the
+support references to copy and the reason of an order under review. 196 unit and 196 integration tests in the BFF,
+446 in the frontend and 15 of the scripts pass. The tests of merchant isolation, order of the history and of the
+transactions, late response, change of order, reverted mark, hold reason and order of the routes fail when the
+fault is injected. In the browser, an order of the `reorg` scenario opens from the list, with no axe violations and
+no horizontal scroll at 320 px.
 
 ### T4 — Exceptions tray and balances screen
 

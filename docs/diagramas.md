@@ -56,12 +56,12 @@ El color nunca va solo: siempre lo acompañan el ícono y el texto.
  
 **Motivos de ON_HOLD:**
  
-| Motivo | Mensaje al pagador |
-|---|---|
-| UNDERPAID | Tu pago está en revisión: recibimos menos del monto indicado. Contacta a soporte con esta referencia. |
-| OVERPAID | Tu pago está en revisión: recibimos más del monto indicado. Contacta a soporte con esta referencia. |
-| LATE | Tu pago está en revisión: llegó después del vencimiento. Contacta a soporte con esta referencia. |
-| REVERTED | Tu pago está en revisión: la red revirtió la transferencia. No vuelvas a pagar todavía: contacta a soporte con esta referencia. |
+| Motivo | Texto para el comercio | Mensaje al pagador |
+|---|---|---|
+| UNDERPAID | Pago insuficiente | Tu pago está en revisión: recibimos menos del monto indicado. Contacta a soporte con esta referencia. |
+| OVERPAID | Pago en exceso | Tu pago está en revisión: recibimos más del monto indicado. Contacta a soporte con esta referencia. |
+| LATE | Pago tardío | Tu pago está en revisión: llegó después del vencimiento. Contacta a soporte con esta referencia. |
+| REVERTED | Pago revertido | Tu pago está en revisión: la red revirtió la transferencia. No vuelvas a pagar todavía: contacta a soporte con esta referencia. |
  
 **Regresión por reorg:** al volver a AWAITING_PAYMENT, la página avisa: "La red revirtió la transferencia que habíamos detectado. No vuelvas a pagar todavía: revisa tu wallet o contacta a soporte." La transacción revertida queda en el historial.
  

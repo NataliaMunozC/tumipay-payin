@@ -29,6 +29,9 @@ public interface ConsoleQueries {
   List<PayinSummary> payins(
       String merchantId, PayinFilters filters, Position start, Direction direction, int limit);
 
+  /** One order with its history, or nothing if the merchant does not have it. */
+  Optional<PayinDetail> payin(String merchantId, UUID payinId);
+
   /** When an order was created, or nothing if the merchant does not have it. */
   Optional<Instant> createdAt(String merchantId, UUID payinId);
 
