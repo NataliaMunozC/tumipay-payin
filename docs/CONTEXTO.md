@@ -110,6 +110,7 @@ Aprobadas el 28 de diciembre de 2026. Se declaran en el README.
   hasta que el simulador le asigna la dirección, con `scripts/simulate-payin.mjs` (es su primer paso) o con el
   evento `ASSIGN_ADDRESS`. No es un error ni depende de la vigencia. Motivo: en producción la asigna otro
   servicio, que puede tardar o fallar, y así se puede mostrar cada estado. Incluir el comando para continuar.
+- **Logs del BFF (2026-12-29).** Salen en la consola en JSON; con el perfil `dev`, en texto.
 
 ## Estado
  

@@ -365,3 +365,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   frontend en verde. Cinco errores introducidos a propósito en una copia fueron detectados. Natalia lo probó
   en la consola de la página de pago.
 - **Decisión de Natalia:** en la feature 4, un endpoint del BFF recibirá estos errores y los Web Vitals.
+
+### Ajuste a T26 — Logs del BFF en JSON (2026-12-29)
+
+- **Generó:** el formato JSON de los logs, con cada dato en su campo, y sus tests. El perfil `dev` sigue en
+  texto, para leerlo en la terminal.
+- **Se corrigió:** Natalia preguntó si los logs salían en JSON. T26 los había dejado como texto, aunque la
+  prueba pide logs estructurados.
+- **Se validó:** los tests fallaron antes del cambio, y las suites del BFF quedaron en verde. `LogPrivacyIT`
+  ahora lee cada línea como JSON, también las de errores.

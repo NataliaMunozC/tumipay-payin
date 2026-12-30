@@ -1501,6 +1501,11 @@ all the tests pass (183 unit and 144 integration tests of the BFF, 370 of the fr
 Five faults introduced in copies, one of them removing the custom convention, were detected. The user checked
 in the terminal of the BFF that the lines have the route and the trace id, without the token or the payer.
 
+**Change after closing (2026-12-29, approved by the user):** the logs are now JSON, one object per line, with
+`method`, `route`, `status` and `trace_id` as fields. Only the `dev` profile keeps the text format. It uses the
+`logstash` format that Spring Boot includes, without new dependencies. The tests failed first; the BFF passes
+184 unit and 144 integration tests.
+
 ### T27 — Global error handler
 
 - **Status:** `[x]`

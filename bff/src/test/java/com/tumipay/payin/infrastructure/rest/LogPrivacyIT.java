@@ -172,7 +172,7 @@ class LogPrivacyIT {
 
     assertThat(fetch("/api/pay/" + token).status()).isEqualTo(status);
 
-    assertThat(requestLine(output)).contains("GET", "route=/api/pay/{token} ", "status=" + status);
+    assertRequest(output, "GET", "/api/pay/{token}", status);
     assertThat(serverSpan()).contains("/api/pay/{token}");
     assertNothingExposes(output, token);
   }
@@ -187,7 +187,12 @@ class LogPrivacyIT {
       await()
           .atMost(WAIT)
           .untilAsserted(
-              () -> assertThat(output).contains("route=/api/pay/{token}/events status=200"));
+              () ->
+                  assertThat(lines(output))
+                      .anyMatch(
+                          line ->
+                              line.path("route").asString("").equals("/api/pay/{token}/events")
+                                  && line.path("status").asInt(0) == 200));
     }
 
     await()
@@ -205,7 +210,7 @@ class LogPrivacyIT {
     assertThat(fetch("/api/pay/" + token + "/extra").status()).isEqualTo(401);
 
     // Spring Security rejected it, so no controller took part.
-    assertThat(requestLine(output)).contains("GET", "route=UNKNOWN", "status=401");
+    assertRequest(output, "GET", "UNKNOWN", 401);
     serverSpan();
     assertNothingExposes(output, token);
   }
@@ -234,7 +239,8 @@ class LogPrivacyIT {
     Reply reply = fetch("/api/pay/unknown-link-token");
 
     assertThat(reply.json().get("trace_id").asString()).isEqualTo(traceId);
-    assertThat(requestLine(output)).contains("trace_id=" + traceId);
+    // The same as the id that Spring adds to every line, errors included.
+    assertThat(requestLine(output).get("traceId").asString()).isEqualTo(traceId);
   }
 
   @ParameterizedTest(name = "[10.7] amount {0}: {1}")
@@ -243,7 +249,7 @@ class LogPrivacyIT {
       throws Exception {
     assertThat(create(ORDER.formatted("order-1", amount)).status()).isEqualTo(status);
 
-    assertThat(requestLine(output)).contains("POST", "route=/api/payins ", "status=" + status);
+    assertRequest(output, "POST", "/api/payins", status);
     serverSpan();
     assertNothingExposes(output, NAME, DOCUMENT, EMAIL);
   }
@@ -277,7 +283,7 @@ class LogPrivacyIT {
       jdbc.sql("ALTER TABLE payins DROP CONSTRAINT test_failure").update();
     }
 
-    assertThat(requestLine(output)).contains("status=500");
+    assertThat(requestLine(output).get("status").asInt()).isEqualTo(500);
     assertThat(output).contains("org.postgresql.util.PSQLException");
     serverSpan();
     // PostgreSQL quotes the whole row, with the token that was never returned.
@@ -305,7 +311,7 @@ class LogPrivacyIT {
     assertThat(reply.status()).isEqualTo(500);
     assertThat(reply.json().get("code").asString()).isEqualTo("INTERNAL_ERROR");
     assertThat(reply.json().get("trace_id").asString()).isEqualTo(traceId);
-    assertThat(requestLine(output)).contains("status=500");
+    assertThat(requestLine(output).get("status").asInt()).isEqualTo(500);
     assertThat(output.getAll()).containsOnlyOnce("java.lang.IllegalStateException");
     serverSpan();
     assertNothingExposes(output, SECRET, "unknown-link-token");
@@ -331,18 +337,30 @@ class LogPrivacyIT {
     assertThat(exporters).containsExactly(recorded);
   }
 
+  private void assertRequest(CapturedOutput output, String method, String route, int status) {
+    JsonNode line = requestLine(output);
+    assertThat(line.get("method").asString()).isEqualTo(method);
+    assertThat(line.get("route").asString()).isEqualTo(route);
+    assertThat(line.get("status").asInt()).isEqualTo(status);
+    assertThat(line.get("level").asString()).isEqualTo("INFO");
+  }
+
   /** The only line of the request. It is written just after the answer, so it can take a moment. */
-  private String requestLine(CapturedOutput output) {
+  private JsonNode requestLine(CapturedOutput output) {
     await().atMost(WAIT).untilAsserted(() -> assertThat(requestLines(output)).hasSize(1));
     return requestLines(output).getFirst();
   }
 
-  private List<String> requestLines(CapturedOutput output) {
-    return output
-        .getAll()
-        .lines()
-        .filter(line -> line.contains("route=") && line.contains("trace_id=" + traceId))
+  private List<JsonNode> requestLines(CapturedOutput output) {
+    return lines(output).stream()
+        .filter(line -> line.path("trace_id").asString("").equals(traceId))
         .toList();
+  }
+
+  /** Fails if a line is not JSON, such as one of a stack trace. */
+  private static List<JsonNode> lines(CapturedOutput output) {
+    ObjectMapper json = new ObjectMapper();
+    return output.getOut().lines().filter(line -> !line.isBlank()).map(json::readTree).toList();
   }
 
   /** Fails if the request left no span, because then there would be nothing to check. */

@@ -50,14 +50,22 @@ class RequestLogFilter extends OncePerRequestFilter {
       errors.write(
           response, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR);
     } finally {
-      Object route = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+      Object matched = request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
+      String route = matched != null ? matched.toString() : UNKNOWN_ROUTE;
       Span span = tracer.currentSpan();
-      log.info(
-          "request method={} route={} status={} trace_id={}",
-          request.getMethod(),
-          route != null ? route : UNKNOWN_ROUTE,
-          response.getStatus(),
-          span != null ? span.context().traceId() : "none");
+      String traceId = span != null ? span.context().traceId() : "none";
+      // The message is for the text format of development; the fields, for JSON.
+      log.atInfo()
+          .addKeyValue("method", request.getMethod())
+          .addKeyValue("route", route)
+          .addKeyValue("status", response.getStatus())
+          .addKeyValue("trace_id", traceId)
+          .log(
+              "request method={} route={} status={} trace_id={}",
+              request.getMethod(),
+              route,
+              response.getStatus(),
+              traceId);
     }
   }
 }

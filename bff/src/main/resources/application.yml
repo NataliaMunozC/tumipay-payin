@@ -54,3 +54,17 @@ server:
         http-only: true
         secure: true
         same-site: lax
+
+---
+# One JSON object per line, for a log tool. In development a person reads them, so they stay as text.
+spring:
+  config:
+    activate:
+      on-profile: "!dev"
+  main:
+    banner-mode: "off"
+
+logging:
+  structured:
+    format:
+      console: logstash
