@@ -207,6 +207,7 @@ flowchart TB
     bff["<b>BFF</b><br/>[Spring Boot]<br/>API REST y canal SSE"]
  
     observa -->|Patrón de la ruta| rutas
+    observa -->|Envía los errores| api
     rutas --> login
     rutas --> guard
     guard -->|Con sesión| layout

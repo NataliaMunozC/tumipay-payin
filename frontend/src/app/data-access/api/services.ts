@@ -6,4 +6,5 @@ export { AssetsService } from './services/assets.service';
 export { BalancesService } from './services/balances.service';
 export { PayinsService } from './services/payins.service';
 export { PaymentService } from './services/payment.service';
+export { ClientErrorsService } from './services/client-errors.service';
 export { SimulatorService } from './services/simulator.service';

@@ -473,3 +473,13 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** todas las suites, 16 de 16 e2e, `task-verifier` con 6 fallos introducidos en una copia (detectó 5) y la
   compilación de producción con la política estricta. El sexto fallo muestra un límite: ningún test automático
   comprueba la librería real, que se revisó en el navegador. Natalia aprobó el diseño y la dependencia.
+
+### Errores del navegador en el log del BFF (2026-12-30)
+
+- **Generó:** `POST /api/client-errors`, el envío desde `AppErrorHandler`, sus tests y el spec `errores-frontend`.
+- **Se corrigió:** Natalia preguntó por este pendiente y el agente respondió que no estaba anotado, pero sí lo estaba, en
+  T27. `task-verifier` dio PASS y señaló que la lista de rutas del BFF podía quedar atrás; ahora el test la lee del
+  contrato.
+- **Se validó:** todas las suites, 16 de 16 e2e, 12 fallos introducidos en una copia, todos detectados, y 12 errores
+  reales en el navegador. Esa prueba mostró que un error anterior a la primera respuesta del BFF recibe 403, y se declaró
+  como límite. Los Web Vitals siguen en la consola del navegador.
