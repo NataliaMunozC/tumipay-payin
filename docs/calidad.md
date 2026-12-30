@@ -23,9 +23,9 @@ prueba, por ejemplo `[F3 8.4]`.
 
 | Nivel | Cantidad |
 |---|---|
-| Unitarios y de componentes del frontend | 525 |
+| Unitarios y de componentes del frontend | 535 |
 | Unitarios del BFF | 198 |
-| Integración del BFF, con PostgreSQL | 202 |
+| Integración del BFF, con PostgreSQL | 226 |
 | Scripts | 21 |
 | e2e (8 casos en 2 tamaños de pantalla) | 16 |
 

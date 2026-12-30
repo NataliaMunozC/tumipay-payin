@@ -56,6 +56,7 @@ class OpenApiContractTest {
 				Map.entry("GET /api/balances", Set.of("200", "401", "500")),
 				Map.entry("GET /api/pay/{token}", Set.of("200", "404", "500")),
 				Map.entry("GET /api/pay/{token}/events", Set.of("200", "404", "500")),
+				Map.entry("POST /api/client-errors", Set.of("204", "400", "403", "500")),
 				Map.entry("POST /api/simulator/payins/{payin_id}/events", Set.of("200", "400", "404", "409", "500")))));
 	}
 

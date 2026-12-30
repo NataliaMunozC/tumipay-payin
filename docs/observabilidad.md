@@ -11,7 +11,7 @@ Qué se mide para saber si el comercio puede cobrar y el pagador puede pagar, y 
 | Señal | Implementado | Propuesto |
 |---|---|---|
 | Web Vitals | LCP, INP y CLS en la consola del navegador, con la ruta como patrón | Enviarlos al BFF y exponerlos para Prometheus |
-| Errores del navegador | `ErrorHandler` global, sin mensajes ni URL | Enviarlos a Sentry |
+| Errores del navegador | `ErrorHandler` global, sin mensajes ni URL. Llegan al log del BFF | Enviarlos a Sentry, que los agrupa y avisa |
 | Logs del BFF | Una línea JSON por petición, con ruta, estado y `trace_id` | Reunirlos en Loki o una herramienta similar |
 | Trazas | `traceparent` desde el navegador hasta el BFF | Exportarlas con OpenTelemetry y unir todo el recorrido |
 | Métricas del BFF | — | Micrometer, expuesto para Prometheus |
@@ -56,8 +56,9 @@ cambios que no sean correcciones hasta recuperarlo.
 - **SLI 5:** el evento necesita un campo nuevo con la hora del cambio, porque `server_time` es la hora del envío. En el
   navegador se compara con el reloj del servidor, no con el del dispositivo.
 - **SLI 7:** la proporción se calcula por orden y no por cambio, porque un reorg puede repetir estados.
-- **Envío desde el navegador:** `sendBeacon` a un punto del BFF en el mismo origen, así la CSP no cambia. El BFF
-  validaría los nombres y las rutas y limitaría la cantidad de envíos.
+- **Envío desde el navegador:** los errores ya llegan al BFF. Los Web Vitals usarían un punto parecido, en el mismo
+  origen, así la CSP no cambia. INP y CLS se emiten al cerrar la página, así que necesitan `sendBeacon` o `fetch` con
+  `keepalive`.
 
 ## Web Vitals
 
@@ -77,6 +78,10 @@ cambios que no sean correcciones hasta recuperarlo.
 - **Navegador** (`app-error-handler.ts`): captura los errores que nadie manejó, también las promesas rechazadas y las
   fallas al arrancar. Registra el tipo, el código, el `trace_id` y la ruta como patrón. **No escribe el mensaje**, porque
   puede citar la URL con el token o datos del pagador.
+- **Del navegador al log del BFF:** `POST /api/client-errors` recibe esos mismos datos y escribe una línea `WARN`. Es
+  público, porque la página de pago no tiene sesión. Por eso solo acepta rutas conocidas y textos cortos con un formato
+  fijo, y exige el token XSRF. El navegador envía 10 por visita como máximo y no reintenta.
+- **Límite:** los errores al arrancar, o antes de la primera respuesta del BFF, se quedan en la consola.
 - **BFF:** todo error responde con un código estable y un `trace_id`, sin detalles internos. En el log queda la pila de
   llamadas, sin los mensajes de las excepciones.
 

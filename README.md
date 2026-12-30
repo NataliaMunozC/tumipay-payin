@@ -126,6 +126,10 @@ El BFF escribe en la consola un objeto JSON por línea. Con el perfil `dev`, el 
 texto. Cada petición lleva su `trace_id`, el mismo que devuelven los errores de la API. El BFF no escribe el
 token del enlace ni datos personales.
 
+Los errores inesperados del navegador también llegan a ese log, con `POST /api/client-errors`: una línea `WARN` con el
+tipo, el código, el `trace_id` y la ruta como patrón. Se envían 10 por visita como máximo. Un error anterior a la primera
+respuesta del BFF queda solo en la consola del navegador, porque esa respuesta trae el token XSRF.
+
 ## Seguridad en el navegador
 
 `npm run dev` sirve las páginas con una Content-Security-Policy que solo admite recursos propios, impide los scripts en
@@ -239,7 +243,7 @@ Solo `SETTLED` se presenta como pago completado, y es el único en verde. Las tr
 | Un reorg llega después de acreditar | Reverso en el ledger y paso a revisión | Más confirmaciones para montos altos |
 | La sesión y los canales viven en la memoria del BFF: no admite varias instancias | Al reconectar, la página recibe el estado actual | Sesión compartida, y un sistema de mensajes entre instancias |
 | El simulador no se comporta como una red real | Escenarios para cada caso difícil | Pruebas contra una red de prueba |
-| Sin límite de peticiones en el login, la creación ni la página de pago | — | Límite en el proxy o en el BFF |
+| Sin límite de peticiones por origen en el login, la creación, la página de pago ni el registro de errores | — | Límite en el proxy o en el BFF |
 
 ## Alcance
 
@@ -251,6 +255,7 @@ Solo `SETTLED` se presenta como pago completado, y es el único en verde. Las tr
 
 ## Pendiente
 
+- Los Web Vitals se quedan en la consola del navegador: falta enviarlos al BFF.
 - Las métricas del BFF, los tableros y las alertas están diseñados, no implementados. Tampoco la integración continua.
 - `docker-compose.yml` levanta solo PostgreSQL. El BFF y el frontend se inician con `npm run dev`.
 

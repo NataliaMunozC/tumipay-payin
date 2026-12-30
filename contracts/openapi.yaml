@@ -19,6 +19,7 @@ tags:
   - name: Payins
   - name: Balances
   - name: Payment
+  - name: ClientErrors
   - name: Simulator
     description: Only exists in the `dev` profile.
 
@@ -267,6 +268,26 @@ paths:
             text/event-stream:
               schema: { type: string }
         '404': { $ref: '#/components/responses/PayinNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/client-errors:
+    post:
+      tags: [ClientErrors]
+      operationId: reportClientError
+      summary: Writes an unhandled error of the browser to the log
+      description: Public, because the payment page has no session. The received values are never returned.
+      security:
+        - xsrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClientError' }
+      responses:
+        '204':
+          description: Error logged
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '403': { $ref: '#/components/responses/CsrfInvalid' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /api/simulator/payins/{payin_id}/events:
@@ -694,6 +715,40 @@ components:
         code:
           type: string
           description: One of `FieldErrorCode`. Clients must accept unknown codes.
+
+    ClientError:
+      type: object
+      description: Never the message, the stack or the URL, which may hold the link token or data of the payer.
+      required: [name, route]
+      properties:
+        name:
+          type: string
+          pattern: '^[A-Za-z]{1,64}$'
+          example: TypeError
+        code:
+          type: string
+          nullable: true
+          pattern: '^(-?[0-9]{1,6}|[A-Z][A-Z_]{0,63})$'
+          description: Stable code of the BFF, or the number of an Angular error.
+        trace_id:
+          type: string
+          nullable: true
+          pattern: '^[0-9a-f]{32}$'
+          description: That of the request that failed, if the error comes from one.
+        route: { $ref: '#/components/schemas/ClientRoute' }
+
+    ClientRoute:
+      type: string
+      description: A route of the application as a pattern. `UNKNOWN` is before any route is open.
+      enum:
+        - UNKNOWN
+        - /login
+        - /pay/:token
+        - /payins
+        - /payins/new
+        - /payins/:id
+        - /exceptions
+        - /balances
 
     ErrorCode:
       type: string

@@ -23,5 +23,7 @@ export type { GetPayment$Params as GetPayment$Params } from './fn/payment/get-pa
 export { getPayment as getPayment } from './fn/payment/get-payment';
 export type { StreamPayment$Params as StreamPayment$Params } from './fn/payment/stream-payment';
 export { streamPayment as streamPayment } from './fn/payment/stream-payment';
+export type { ReportClientError$Params as ReportClientError$Params } from './fn/client-errors/report-client-error';
+export { reportClientError as reportClientError } from './fn/client-errors/report-client-error';
 export type { ApplySimulatorEvent$Params as ApplySimulatorEvent$Params } from './fn/simulator/apply-simulator-event';
 export { applySimulatorEvent as applySimulatorEvent } from './fn/simulator/apply-simulator-event';

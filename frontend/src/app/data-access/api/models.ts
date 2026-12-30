@@ -6,6 +6,8 @@ export type { AssetCatalog } from './models/asset-catalog';
 export type { AssetNetwork } from './models/asset-network';
 export type { Balance } from './models/balance';
 export type { Balances } from './models/balances';
+export type { ClientError } from './models/client-error';
+export type { ClientRoute } from './models/client-route';
 export type { CreatePayinRequest } from './models/create-payin-request';
 export type { CreatePayinResponse } from './models/create-payin-response';
 export type { DocumentType } from './models/document-type';

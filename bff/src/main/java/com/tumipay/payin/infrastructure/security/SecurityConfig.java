@@ -30,6 +30,8 @@ class SecurityConfig {
             // The internal forward to /error must not turn a failure into a 401.
             .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
             .requestMatchers(HttpMethod.POST, "/api/session").permitAll()
+            // The payment page reports its errors too, and it has no session.
+            .requestMatchers(HttpMethod.POST, "/api/client-errors").permitAll()
             // The link token is the only credential, and it only reads.
             .requestMatchers(HttpMethod.GET, "/api/pay/{token}", "/api/pay/{token}/events")
             .permitAll()
