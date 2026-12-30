@@ -112,7 +112,7 @@ After feature 2 and before the console:
 - [x] **T25** — State announcements and outdated-data warning
 - [x] **T26** — Token privacy and trace id in BFF logs
 - [x] **T27** — Global error handler
-- [ ] **T29** — Playwright setup and run instructions
+- [x] **T29** — Playwright setup and run instructions
 
 ## Requirements coverage
 
@@ -1549,7 +1549,7 @@ the console showed only the four fields.
 
 ### T29 — Playwright setup and run instructions
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** no criterion directly; enables the e2e part of 9.13, 11.1, 11.2 and 11.6; design "End
   to end (Playwright)", and the README notes in "Design decisions and trade-offs"
 - **Depends on:** T11, T24b
@@ -1581,7 +1581,19 @@ from the README.
 
 **Decision log:**
 
-**Outcome:**
+- The launcher ends with an error if the BFF or the frontend stops, so a failure does not leave the other one
+  running. On Windows it uses `taskkill` on the whole tree, because Maven runs the BFF in another process.
+- The README covers how to run, the scenarios, the assumptions and the scope. The architecture summary, the
+  risks and the rest that the test asks for are added at the end of the project.
+- Known limit: while the BFF is down, the Angular development server writes the path of each failed request,
+  token included, in the local terminal. It is not part of the BFF nor of a production build.
+
+**Outcome:** Done on 2026-12-29. `npm run test:e2e` failed first, because it did not exist; now it starts the 3
+services, exits with 0 and leaves no process running. Every suite passes (382 frontend, 15 script, 184 unit and
+144 integration tests), with `typecheck:web` and `lint`. In a clean copy, the README steps started the application, and a
+temporary test passed on the login and creation pages at both sizes, with axe (contrast included) and without
+horizontal scrolling. Stopping the BFF also stopped the frontend. The user checked Ctrl+C on Windows. It was
+not tried on macOS or Linux.
 
 ---
 
@@ -1589,8 +1601,7 @@ from the README.
 
 - **Feature 1 is not finished** until `/verify-implementation` passes. It runs after T29, because it
   requires every task to be `Done`.
-- **Deferred tasks:** T29 (T25, T26 and T27 are done) closes after feature 2 and before the console (feature 3)
-  starts. Deadline: Tuesday 2026-12-29, at night.
+- **Deferred tasks:** none; T25, T26, T27 and T29 are done.
 - **Criteria still open because of that order:**
 
   | Criterion | Pending part | Closed by |

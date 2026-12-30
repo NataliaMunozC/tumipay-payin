@@ -374,3 +374,11 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   prueba pide logs estructurados.
 - **Se validó:** los tests fallaron antes del cambio, y las suites del BFF quedaron en verde. `LogPrivacyIT`
   ahora lee cada línea como JSON, también las de errores.
+
+### T29 de la feature 1 — Arranque con un comando, Playwright y README (2026-12-29)
+
+- **Generó:** `npm run dev`, la configuración de Playwright para escritorio y 320 px, y el README.
+- **Se corrigió:** se quitó de Playwright la salida del BFF, que llenaba la terminal.
+- **Se validó:** se siguió el README en una copia limpia y un test temporal pasó en un navegador real, con axe.
+  Todas las suites en verde. Al detener el BFF, el lanzador cerró también el frontend. Natalia comprobó el
+  cierre con Ctrl+C.
