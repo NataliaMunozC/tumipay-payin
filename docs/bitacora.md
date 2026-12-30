@@ -391,3 +391,24 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** los 3 casos pasan en escritorio y a 320 px. `healer` comprobó con copias alteradas que los tests
   detectan una recarga de la página, una clave de idempotencia distinta y un contraste insuficiente.
 - **Desviación:** el MCP de Playwright no estaba disponible; los agentes usaron la librería de Playwright.
+
+### ADR pendientes (2026-12-30)
+
+- **Generó:** los ADR 0002 a 0007: estado, detección de cambios, montos, estilos, BFF y sesión, y almacenamiento.
+- **Se corrigió:** nada en el código. El ADR 0006 declara que la Content-Security-Policy sigue pendiente.
+- **Se validó:** cada afirmación sobre la aplicación se contrastó con el código. Falta la lectura de Natalia.
+
+### Spec de la consola (2026-12-30)
+
+- **Generó:** `requirements.md`, `design.md` y, con el workflow `converge-tasks`, `tasks.md`.
+- **Se corrigió:** Natalia ajustó la búsqueda, la posición de las páginas, la tabla y los decimales. El límite de
+  6 tareas se escribió en el diseño, porque el workflow solo recibe la carpeta.
+- **Se validó:** el plan respeta el límite, el orden y los ajustes, y cubre todos los criterios.
+
+### Consola, T1: contrato, ledger y saldos (2026-12-30)
+
+- **Generó:** el contrato de las cuatro rutas de la consola, la tabla del ledger, `GET /api/balances` y el control
+  de decimales al arrancar.
+- **Se corrigió:** un test propio que llamaba dos veces al servicio y fallaba sin que hubiera un error en el código.
+- **Se validó:** todas las suites, `task-verifier` con fallos introducidos en copias, y la aplicación real: el saldo
+  subió al acreditar y volvió a cero con un reorg. La base local se recreó con autorización.

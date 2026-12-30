@@ -161,7 +161,9 @@ class LogPrivacyIT {
 
   @BeforeEach
   void emptyTables() {
-    jdbc.sql("TRUNCATE idempotency_keys, transactions, payin_status_history, payins").update();
+    jdbc.sql(
+            "TRUNCATE ledger_entries, idempotency_keys, transactions, payin_status_history, payins")
+        .update();
   }
 
   @ParameterizedTest(name = "[6.5] {0} token")

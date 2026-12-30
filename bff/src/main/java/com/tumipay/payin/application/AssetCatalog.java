@@ -8,8 +8,20 @@ public final class AssetCatalog implements ListAssets {
 
   private final List<Asset> assets;
 
+  /**
+   * @throws IllegalArgumentException if an asset has networks with different decimals: its balance
+   *     adds all of them, so they must share the same minor unit
+   */
   public AssetCatalog(List<Asset> assets) {
     this.assets = List.copyOf(assets);
+    for (Asset asset : assets) {
+      List<Integer> decimals =
+          asset.networks().stream().map(AssetNetwork::decimals).distinct().toList();
+      if (decimals.size() != 1) {
+        throw new IllegalArgumentException(
+            "All the networks of " + asset.asset() + " must have the same decimals: " + decimals);
+      }
+    }
   }
 
   @Override

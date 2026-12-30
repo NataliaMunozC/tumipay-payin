@@ -28,11 +28,11 @@ class SchemaIT {
 	void schemaRunsTwiceWithoutErrors() {
 		// Checked first: only the application start can have created the tables.
 		assertThat(tables()).containsExactlyInAnyOrder("payins", "payin_status_history", "transactions",
-				"idempotency_keys");
+				"idempotency_keys", "ledger_entries");
 
 		new ResourceDatabasePopulator(new ClassPathResource("schema.sql")).execute(dataSource);
 
-		assertThat(tables()).hasSize(4);
+		assertThat(tables()).hasSize(5);
 	}
 
 	private Iterable<String> tables() {

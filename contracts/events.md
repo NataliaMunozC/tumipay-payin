@@ -1,8 +1,10 @@
 # Contrato de eventos en tiempo real
 
-Canal: `GET /api/pay/{token}/events`, con Server-Sent Events (`text/event-stream`). Es público: el token del enlace solo da lectura. La ruta y sus errores están en `openapi.yaml`.
+Hay dos canales, ambos con Server-Sent Events. Las reglas del final valen para los dos.
 
-## Mensajes
+## Canal de la página de pago
+
+Ruta: `GET /api/pay/{token}/events` (`text/event-stream`). Es público: el token del enlace solo da lectura. La ruta y sus errores están en `openapi.yaml`.
 
 ### `payment`
 
@@ -25,9 +27,25 @@ event: heartbeat
 data: {"server_time":"2026-12-29T12:05:15Z"}
 ```
 
+## Canal del detalle de la consola
+
+Ruta: `GET /api/payins/{payin_id}/events` (`text/event-stream`). Necesita la sesión del comercio dueño de la orden; cualquier otra orden responde 404.
+
+### `change`
+
+Avisa que la orden tiene una versión, sin sus datos. Se envía al abrir el canal y después de cada cambio guardado. Quien lo recibe consulta `GET /api/payins/{payin_id}` si la versión es mayor que la mostrada.
+
+```
+event: change
+id: 7
+data: {"version":7}
+```
+
+También envía `heartbeat`, igual que el otro canal.
+
 ## Reglas para quien consume
 
 - **Versión:** descartar toda vista con `version` igual o menor a la mostrada. Los mensajes pueden llegar repetidos o en desorden.
-- **Reconexión:** el primer mensaje siempre es la vista actual, así que no hay que recuperar los perdidos. El BFF ignora `Last-Event-ID`.
+- **Reconexión:** el primer mensaje siempre es la vista o la versión actual, así que no hay que recuperar los perdidos. El BFF ignora `Last-Event-ID`.
 - **Silencio:** sin ningún mensaje durante 35 segundos, la conexión se da por perdida.
 - **Trazas:** `EventSource` no permite encabezados propios, así que esta conexión no lleva `traceparent`.

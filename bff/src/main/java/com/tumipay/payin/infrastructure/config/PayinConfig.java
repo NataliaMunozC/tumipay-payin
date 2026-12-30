@@ -4,13 +4,17 @@ import com.tumipay.payin.application.ApplyPayinEvent;
 import com.tumipay.payin.application.ApplyPayinEventService;
 import com.tumipay.payin.application.AssetCatalog;
 import com.tumipay.payin.application.BlockExplorers;
+import com.tumipay.payin.application.ConsoleQueries;
 import com.tumipay.payin.application.CreatePayin;
 import com.tumipay.payin.application.CreatePayinService;
 import com.tumipay.payin.application.ExpirePayins;
 import com.tumipay.payin.application.ExpirePayinsService;
+import com.tumipay.payin.application.GetBalances;
+import com.tumipay.payin.application.GetBalancesService;
 import com.tumipay.payin.application.GetPaymentView;
 import com.tumipay.payin.application.GetPaymentViewService;
 import com.tumipay.payin.application.IdempotencyStore;
+import com.tumipay.payin.application.Ledger;
 import com.tumipay.payin.application.PayinRepository;
 import com.tumipay.payin.application.PaymentUpdates;
 import com.tumipay.payin.application.PaymentUris;
@@ -34,11 +38,12 @@ public class PayinConfig {
   @Bean
   ApplyPayinEvent applyPayinEvent(
       PayinRepository payins,
+      Ledger ledger,
       TransactionRunner transactions,
       PaymentViews views,
       PaymentUpdates updates,
       Clock clock) {
-    return new ApplyPayinEventService(payins, transactions, views, updates, clock);
+    return new ApplyPayinEventService(payins, ledger, transactions, views, updates, clock);
   }
 
   @Bean
@@ -55,6 +60,11 @@ public class PayinConfig {
   @Bean
   GetPaymentView getPaymentView(PayinRepository payins, PaymentViews views) {
     return new GetPaymentViewService(payins, views);
+  }
+
+  @Bean
+  GetBalances getBalances(ConsoleQueries queries, AssetCatalog catalog) {
+    return new GetBalancesService(queries, catalog);
   }
 
   @Bean

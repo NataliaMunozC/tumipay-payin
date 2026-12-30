@@ -44,15 +44,57 @@ class OpenApiContractTest {
 			}
 		}));
 
-		assertThat(operations).containsExactlyInAnyOrderEntriesOf(Map.of(
-				"POST /api/session", Set.of("204", "403", "500"),
-				"GET /api/session", Set.of("200", "401", "500"),
-				"DELETE /api/session", Set.of("204", "401", "403", "500"),
-				"GET /api/assets", Set.of("200", "401", "500"),
-				"POST /api/payins", Set.of("200", "201", "400", "401", "403", "409", "500"),
-				"GET /api/pay/{token}", Set.of("200", "404", "500"),
-				"GET /api/pay/{token}/events", Set.of("200", "404", "500"),
-				"POST /api/simulator/payins/{payin_id}/events", Set.of("200", "400", "404", "409", "500")));
+		assertThat(operations).containsExactlyInAnyOrderEntriesOf(new TreeMap<>(Map.ofEntries(
+				Map.entry("POST /api/session", Set.of("204", "403", "500")),
+				Map.entry("GET /api/session", Set.of("200", "401", "500")),
+				Map.entry("DELETE /api/session", Set.of("204", "401", "403", "500")),
+				Map.entry("GET /api/assets", Set.of("200", "401", "500")),
+				Map.entry("POST /api/payins", Set.of("200", "201", "400", "401", "403", "409", "500")),
+				Map.entry("GET /api/payins", Set.of("200", "400", "401", "500")),
+				Map.entry("GET /api/payins/{payin_id}", Set.of("200", "401", "404", "500")),
+				Map.entry("GET /api/payins/{payin_id}/events", Set.of("200", "401", "404", "500")),
+				Map.entry("GET /api/balances", Set.of("200", "401", "500")),
+				Map.entry("GET /api/pay/{token}", Set.of("200", "404", "500")),
+				Map.entry("GET /api/pay/{token}/events", Set.of("200", "404", "500")),
+				Map.entry("POST /api/simulator/payins/{payin_id}/events", Set.of("200", "400", "404", "409", "500")))));
+	}
+
+	@Test
+	@DisplayName("[F3 2.1] an order of the list has exactly the approved fields")
+	void payinSummaryHasExactlyTheApprovedFields() {
+		assertThat(child(schema("PayinSummary"), "properties")).containsOnlyKeys("payin_id", "client_order_id",
+				"amount", "decimals", "asset", "network", "status", "hold_reason", "confirmations",
+				"required_confirmations", "created_at");
+	}
+
+	@Test
+	@DisplayName("[F3 4.6] the detail has exactly the approved fields, and none about the payer")
+	void payinDetailHasExactlyTheApprovedFields() {
+		assertThat(child(schema("PayinDetail"), "properties")).containsOnlyKeys("payin_id", "client_order_id",
+				"amount", "decimals", "asset", "network", "status", "hold_reason", "confirmations",
+				"required_confirmations", "created_at", "version", "reference", "payment_url", "deposit_address",
+				"expires_at", "history", "transactions");
+		assertThat(child(schema("StatusChange"), "properties")).containsOnlyKeys("status", "changed_at");
+		assertThat(child(schema("PayinTransaction"), "properties")).containsOnlyKeys("tx_hash", "block",
+				"from_address", "amount", "confirmations", "reverted", "explorer_url");
+	}
+
+	@Test
+	@DisplayName("[F3 7.2] the console routes need the session")
+	void consoleRoutesNeedTheSession() {
+		for (String path : List.of("/api/payins", "/api/payins/{payin_id}", "/api/payins/{payin_id}/events",
+				"/api/balances")) {
+			// Without its own `security`, an operation takes the one of the whole contract.
+			assertThat(child(child(child(contract, "paths"), path), "get")).as(path).doesNotContainKey("security");
+		}
+		assertThat(contract.get("security")).isEqualTo(List.of(Map.of("session", List.of())));
+	}
+
+	@Test
+	@DisplayName("[F3 6.2] documents the message of the channel of the console")
+	void documentsTheMessageOfTheConsoleChannel() throws IOException {
+		assertThat(Files.readString(EVENTS)).contains("/api/payins/{payin_id}/events", "event: change",
+				"data: {\"version\":7}");
 	}
 
 	@Test
@@ -106,11 +148,15 @@ class OpenApiContractTest {
 	void amountsAreStrings() {
 		// The simulator's `amount` is a choice (EXACT, LOWER, HIGHER), not a quantity.
 		Object simulatorAmount = child(schema("SimulatorEvent"), "properties").get("amount");
+		// A balance can be zero.
+		Object balance = child(schema("Balance"), "properties").get("amount");
+		assertThat(asMap(balance)).containsEntry("type", "string").containsEntry("pattern", "^(0|[1-9][0-9]*)$");
 		List<Property> amounts = properties().stream()
-			.filter(property -> property.name().equals("amount") && property.schema() != simulatorAmount)
+			.filter(property -> property.name().equals("amount") && property.schema() != simulatorAmount
+					&& property.schema() != balance)
 			.toList();
 
-		assertThat(amounts).hasSize(2).allSatisfy(amount -> {
+		assertThat(amounts).hasSize(5).allSatisfy(amount -> {
 			assertThat(amount.schema()).containsEntry("type", "string");
 			assertThat(amount.schema()).containsEntry("pattern", "^[1-9][0-9]*$");
 		});

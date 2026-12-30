@@ -53,3 +53,20 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
   payin_id      uuid REFERENCES payins(id),
   PRIMARY KEY (merchant_id, key)
 );
+
+-- Money movements of the merchant. Rows are added, never edited or deleted.
+CREATE TABLE IF NOT EXISTS ledger_entries (
+  id           uuid PRIMARY KEY DEFAULT uuidv7(),
+  payin_id     uuid NOT NULL REFERENCES payins(id),
+  merchant_id  text NOT NULL,
+  asset        text NOT NULL,
+  network      text NOT NULL,
+  type         text NOT NULL CHECK (type IN ('CREDIT', 'REVERSAL')),
+  amount       numeric(78,0) NOT NULL CHECK (amount > 0),
+  created_at   timestamptz NOT NULL,
+  UNIQUE (payin_id, type)
+);
+
+-- The order of the list of the console.
+CREATE INDEX IF NOT EXISTS payins_by_merchant_and_date
+  ON payins (merchant_id, created_at DESC, id DESC);

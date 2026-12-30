@@ -35,7 +35,7 @@ traces to the requirements and records the decisions made while implementing it.
 
 ## Task overview
 
-- [~] **T1** — Contract, ledger and `GET /api/balances`
+- [x] **T1** — Contract, ledger and `GET /api/balances`
 - [ ] **T2** — List with filters and console layout
 - [ ] **T3** — Order detail, without real time
 - [ ] **T4** — Exceptions tray and balances screen
@@ -104,7 +104,7 @@ traces to the requirements and records the decisions made while implementing it.
 
 ### T1 — Contract, ledger and `GET /api/balances`
 
-- **Status:** `[~]`
+- **Status:** `[x]`
 - **Traces to:** 1.1–1.8, 7.2; design "Contract", "BFF" (ledger, balance), "Local database"
 - **Depends on:** none
 
@@ -147,7 +147,20 @@ the ledger, and the BFF reports the balance of each asset.
 
 **Decision log:**
 
-**Outcome:**
+- 2026-12-30 — The BFF suites run in parallel over one compilation (`surefire:test` and two groups of
+  `failsafe:integration-test`). Every test still runs; `npm test` does not change.
+- 2026-12-30 — `GetBalances` completes the zeros from the catalog, so the SQL only knows the ledger. An asset
+  removed from the catalog would stop being shown, although its entries stay.
+- 2026-12-30 — An asset without networks is also rejected at the start, with the same message. It cannot happen
+  with the current configuration.
+
+**Outcome:** Done on 2026-12-30, verified by `task-verifier` (PASS). Settling an order stores one credit and a
+later reorg one reversal, in the same transaction as the change of state. `GET /api/balances` reports the exact
+balance per asset, only for the merchant of the session. The contract describes the four console routes; the
+list, the detail and the channel exist only there until T2, T3 and T5. 196 unit and 153 integration tests in the
+BFF, 382 in the frontend and 15 of the scripts pass. The tests of rollback and merchant isolation fail when the
+fault is injected. On the recreated local database, 125.50 USDC appeared when settling and went back to 0 after a
+reorg.
 
 ### T2 — List with filters and console layout
 

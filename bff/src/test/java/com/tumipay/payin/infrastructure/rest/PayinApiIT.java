@@ -72,7 +72,9 @@ class PayinApiIT {
 
   @BeforeEach
   void emptyTables() {
-    jdbc.sql("TRUNCATE idempotency_keys, transactions, payin_status_history, payins").update();
+    jdbc.sql(
+            "TRUNCATE ledger_entries, idempotency_keys, transactions, payin_status_history, payins")
+        .update();
   }
 
   @Test

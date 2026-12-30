@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.tumipay.payin.domain.Amount;
+import com.tumipay.payin.domain.LedgerMovement;
 import com.tumipay.payin.domain.Payin;
 import com.tumipay.payin.domain.PayinEvent;
 import com.tumipay.payin.domain.PayinStatus;
@@ -34,6 +36,7 @@ class ApplyPayinEventServiceTest {
       new PayinEvent.PaymentDetected("0xhash", 100L, "0xpayer", BigInteger.TEN);
 
   private final PayinRepository payins = mock(PayinRepository.class);
+  private final Ledger ledger = mock(Ledger.class);
   private final PaymentUpdates updates = mock(PaymentUpdates.class);
 
   /** Fails after the work, as a database that rejects the commit. */
@@ -55,6 +58,7 @@ class ApplyPayinEventServiceTest {
   private final ApplyPayinEventService service =
       new ApplyPayinEventService(
           payins,
+          ledger,
           transactions,
           new PaymentViews(
               new AssetCatalog(
@@ -129,6 +133,43 @@ class ApplyPayinEventServiceTest {
     assertThatThrownBy(() -> service.apply(id, DETECT)).hasMessage("commit failed");
 
     verify(payins).save(any());
+    verifyNoInteractions(updates);
+  }
+
+  private static Payin confirmed() {
+    return awaitingPayment().apply(DETECT, NOW).apply(new PayinEvent.ConfirmationsAdded(5), NOW);
+  }
+
+  @Test
+  @DisplayName("[F3 1.1] records nothing for a change that moves no money")
+  void recordsNothingForOtherChanges() {
+    service.apply(stored(awaitingPayment()).id(), DETECT);
+
+    verifyNoInteractions(ledger);
+  }
+
+  @Test
+  @DisplayName("[F3 1.1] records the movement of a settled order")
+  void recordsTheMovementOfASettledOrder() {
+    UUID id = stored(confirmed()).id();
+    service.apply(id, new PayinEvent.Settled());
+
+    verify(ledger)
+        .record(
+            id,
+            new LedgerMovement(LedgerMovement.Type.CREDIT, new Amount(BigInteger.TEN)),
+            NOW);
+  }
+
+  @Test
+  @DisplayName("[F3 1.3] publishes nothing if the ledger fails")
+  void publishesNothingIfTheLedgerFails() {
+    doThrow(new IllegalStateException("ledger failed")).when(ledger).record(any(), any(), any());
+    UUID id = stored(confirmed()).id();
+
+    assertThatThrownBy(() -> service.apply(id, new PayinEvent.Settled()))
+        .hasMessage("ledger failed");
+
     verifyNoInteractions(updates);
   }
 }

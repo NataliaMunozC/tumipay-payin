@@ -13,11 +13,54 @@ import { StrictHttpResponse } from '../strict-http-response';
 import { createPayin } from '../fn/payins/create-payin';
 import { CreatePayin$Params } from '../fn/payins/create-payin';
 import { CreatePayinResponse } from '../models/create-payin-response';
+import { getPayin } from '../fn/payins/get-payin';
+import { GetPayin$Params } from '../fn/payins/get-payin';
+import { listPayins } from '../fn/payins/list-payins';
+import { ListPayins$Params } from '../fn/payins/list-payins';
+import { PayinDetail } from '../models/payin-detail';
+import { PayinPage } from '../models/payin-page';
+import { streamPayin } from '../fn/payins/stream-payin';
+import { StreamPayin$Params } from '../fn/payins/stream-payin';
 
 @Injectable({ providedIn: 'root' })
 export class PayinsService extends BaseService {
   constructor(config: ApiConfiguration, http: HttpClient) {
     super(config, http);
+  }
+
+  /** Path part for operation `listPayins()` */
+  static readonly ListPayinsPath = '/api/payins';
+
+  /**
+   * Orders of the merchant, the newest first, 20 per page.
+   *
+   * An order must match every filter. A page is asked for by position: `after` returns what follows that order and `before` what precedes it, whatever its current state is. If that order does not exist, the answer is `VALIDATION_ERROR` with the field `after` or `before`.
+   *
+   * This method provides access to the full `HttpResponse`, allowing access to response headers.
+   * To access only the response body, use `listPayins()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  listPayins$Response(params?: ListPayins$Params, context?: HttpContext): Observable<StrictHttpResponse<PayinPage>> {
+    const obs = listPayins(this.http, this.rootUrl, params, context);
+    return obs;
+  }
+
+  /**
+   * Orders of the merchant, the newest first, 20 per page.
+   *
+   * An order must match every filter. A page is asked for by position: `after` returns what follows that order and `before` what precedes it, whatever its current state is. If that order does not exist, the answer is `VALIDATION_ERROR` with the field `after` or `before`.
+   *
+   * This method provides access only to the response body.
+   * To access the full response (for headers, for example), `listPayins$Response()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  listPayins(params?: ListPayins$Params, context?: HttpContext): Observable<PayinPage> {
+    const resp = this.listPayins$Response(params, context);
+    return resp.pipe(
+      map((r: StrictHttpResponse<PayinPage>): PayinPage => r.body)
+    );
   }
 
   /** Path part for operation `createPayin()` */
@@ -52,6 +95,76 @@ export class PayinsService extends BaseService {
     const resp = this.createPayin$Response(params, context);
     return resp.pipe(
       map((r: StrictHttpResponse<CreatePayinResponse>): CreatePayinResponse => r.body)
+    );
+  }
+
+  /** Path part for operation `getPayin()` */
+  static readonly GetPayinPath = '/api/payins/{payin_id}';
+
+  /**
+   * Detail of an order, without data of the payer.
+   *
+   *
+   *
+   * This method provides access to the full `HttpResponse`, allowing access to response headers.
+   * To access only the response body, use `getPayin()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  getPayin$Response(params: GetPayin$Params, context?: HttpContext): Observable<StrictHttpResponse<PayinDetail>> {
+    const obs = getPayin(this.http, this.rootUrl, params, context);
+    return obs;
+  }
+
+  /**
+   * Detail of an order, without data of the payer.
+   *
+   *
+   *
+   * This method provides access only to the response body.
+   * To access the full response (for headers, for example), `getPayin$Response()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  getPayin(params: GetPayin$Params, context?: HttpContext): Observable<PayinDetail> {
+    const resp = this.getPayin$Response(params, context);
+    return resp.pipe(
+      map((r: StrictHttpResponse<PayinDetail>): PayinDetail => r.body)
+    );
+  }
+
+  /** Path part for operation `streamPayin()` */
+  static readonly StreamPayinPath = '/api/payins/{payin_id}/events';
+
+  /**
+   * Real-time channel of an order for its merchant (Server-Sent Events).
+   *
+   * Sends the version of the order when it opens and after each change, and a heartbeat every 15 seconds. The messages are described in `contracts/events.md`. Browsers read it with `EventSource`; the generated client is not used for this route.
+   *
+   * This method provides access to the full `HttpResponse`, allowing access to response headers.
+   * To access only the response body, use `streamPayin()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  streamPayin$Response(params: StreamPayin$Params, context?: HttpContext): Observable<StrictHttpResponse<string>> {
+    const obs = streamPayin(this.http, this.rootUrl, params, context);
+    return obs;
+  }
+
+  /**
+   * Real-time channel of an order for its merchant (Server-Sent Events).
+   *
+   * Sends the version of the order when it opens and after each change, and a heartbeat every 15 seconds. The messages are described in `contracts/events.md`. Browsers read it with `EventSource`; the generated client is not used for this route.
+   *
+   * This method provides access only to the response body.
+   * To access the full response (for headers, for example), `streamPayin$Response()` instead.
+   *
+   * This method doesn't expect any request body.
+   */
+  streamPayin(params: StreamPayin$Params, context?: HttpContext): Observable<string> {
+    const resp = this.streamPayin$Response(params, context);
+    return resp.pipe(
+      map((r: StrictHttpResponse<string>): string => r.body)
     );
   }
 

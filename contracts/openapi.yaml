@@ -17,6 +17,7 @@ tags:
   - name: Session
   - name: Assets
   - name: Payins
+  - name: Balances
   - name: Payment
   - name: Simulator
     description: Only exists in the `dev` profile.
@@ -75,7 +76,70 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /api/balances:
+    get:
+      tags: [Balances]
+      operationId: listBalances
+      summary: Balance of the merchant per asset, as the ledger reports it
+      responses:
+        '200':
+          description: One balance per asset of the catalog, zero included
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Balances' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /api/payins:
+    get:
+      tags: [Payins]
+      operationId: listPayins
+      summary: Orders of the merchant, the newest first, 20 per page
+      description: >-
+        An order must match every filter. A page is asked for by position: `after` returns what follows
+        that order and `before` what precedes it, whatever its current state is. If that order does not
+        exist, the answer is `VALIDATION_ERROR` with the field `after` or `before`.
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PayinStatus' }
+        - name: asset
+          in: query
+          schema: { type: string }
+        - name: network
+          in: query
+          schema: { type: string }
+        - name: created_from
+          in: query
+          description: Included.
+          schema: { type: string, format: date-time }
+        - name: created_to
+          in: query
+          description: Excluded.
+          schema: { type: string, format: date-time }
+        - name: q
+          in: query
+          description: >-
+            Exact `payin_id`, `client_order_id`, reference or `tx_hash`. `payin_id` and `tx_hash` ignore
+            upper and lower case. Any text is valid.
+          schema: { type: string }
+        - name: after
+          in: query
+          description: A `payin_id`. Not together with `before`.
+          schema: { type: string }
+        - name: before
+          in: query
+          description: A `payin_id`. Not together with `after`.
+          schema: { type: string }
+      responses:
+        '200':
+          description: One page, which can be empty
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayinPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '500': { $ref: '#/components/responses/InternalError' }
     post:
       tags: [Payins]
       operationId: createPayin
@@ -113,6 +177,50 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/payins/{payin_id}:
+    get:
+      tags: [Payins]
+      operationId: getPayin
+      summary: Detail of an order, without data of the payer
+      parameters:
+        - name: payin_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Current state of the order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayinDetail' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/PayinNotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /api/payins/{payin_id}/events:
+    get:
+      tags: [Payins]
+      operationId: streamPayin
+      summary: Real-time channel of an order for its merchant (Server-Sent Events)
+      description: >-
+        Sends the version of the order when it opens and after each change, and a heartbeat every 15
+        seconds. The messages are described in `contracts/events.md`. Browsers read it with `EventSource`;
+        the generated client is not used for this route.
+      parameters:
+        - name: payin_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Open channel
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/PayinNotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /api/pay/{token}:
@@ -367,6 +475,153 @@ components:
         reorg_detected:
           type: boolean
           description: Whether the order is `AWAITING_PAYMENT` again because the network reverted a transfer.
+
+    PayinSummary:
+      type: object
+      required:
+        - payin_id
+        - client_order_id
+        - amount
+        - decimals
+        - asset
+        - network
+        - status
+        - confirmations
+        - required_confirmations
+        - created_at
+      properties:
+        payin_id: { type: string, format: uuid }
+        client_order_id: { type: string }
+        amount: { type: string, pattern: '^[1-9][0-9]*$' }
+        decimals: { type: integer }
+        asset: { type: string }
+        network: { type: string }
+        status: { $ref: '#/components/schemas/PayinStatus' }
+        hold_reason:
+          nullable: true
+          description: Only while `ON_HOLD`.
+          allOf:
+            - $ref: '#/components/schemas/HoldReason'
+        confirmations:
+          type: integer
+          description: Those of the current transfer; 0 if there is none or it was reverted.
+        required_confirmations: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    PayinPage:
+      type: object
+      required: [items, server_time]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PayinSummary' }
+        next_after:
+          type: string
+          nullable: true
+          description: Value of `after` for the next page; empty if there is none.
+        previous_before:
+          type: string
+          nullable: true
+          description: Value of `before` for the previous page; empty if there is none.
+        server_time: { type: string, format: date-time }
+
+    PayinDetail:
+      type: object
+      description: Never includes payer data nor the description, which is free text.
+      required:
+        - payin_id
+        - client_order_id
+        - amount
+        - decimals
+        - asset
+        - network
+        - status
+        - confirmations
+        - required_confirmations
+        - created_at
+        - version
+        - reference
+        - payment_url
+        - history
+        - transactions
+      properties:
+        payin_id: { type: string, format: uuid }
+        client_order_id: { type: string }
+        amount: { type: string, pattern: '^[1-9][0-9]*$' }
+        decimals: { type: integer }
+        asset: { type: string }
+        network: { type: string }
+        status: { $ref: '#/components/schemas/PayinStatus' }
+        hold_reason:
+          nullable: true
+          description: Only while `ON_HOLD`.
+          allOf:
+            - $ref: '#/components/schemas/HoldReason'
+        confirmations:
+          type: integer
+          description: Those of the current transfer; 0 if there is none or it was reverted.
+        required_confirmations: { type: integer }
+        created_at: { type: string, format: date-time }
+        version: { type: integer }
+        reference: { type: string }
+        payment_url: { type: string, format: uri }
+        deposit_address: { type: string, nullable: true }
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Empty while `CREATED`.
+        history:
+          type: array
+          description: Every state of the order, the oldest first.
+          items: { $ref: '#/components/schemas/StatusChange' }
+        transactions:
+          type: array
+          description: The current one first, and then the reverted ones.
+          items: { $ref: '#/components/schemas/PayinTransaction' }
+
+    StatusChange:
+      type: object
+      required: [status, changed_at]
+      properties:
+        status: { $ref: '#/components/schemas/PayinStatus' }
+        changed_at: { type: string, format: date-time }
+
+    PayinTransaction:
+      type: object
+      required: [tx_hash, block, from_address, amount, confirmations, reverted, explorer_url]
+      properties:
+        tx_hash: { type: string }
+        block: { type: integer, format: int64 }
+        from_address: { type: string }
+        amount: { type: string, pattern: '^[1-9][0-9]*$' }
+        confirmations: { type: integer }
+        reverted:
+          type: boolean
+          description: Whether a reorg removed it from the network.
+        explorer_url: { type: string, format: uri }
+
+    Balances:
+      type: object
+      required: [balances, server_time]
+      properties:
+        balances:
+          type: array
+          items: { $ref: '#/components/schemas/Balance' }
+        server_time: { type: string, format: date-time }
+
+    Balance:
+      type: object
+      required: [asset, amount, decimals]
+      properties:
+        asset: { type: string }
+        amount:
+          type: string
+          pattern: '^(0|[1-9][0-9]*)$'
+          description: Minor units. Credits minus reversals.
+        decimals:
+          type: integer
+          description: The same on every network of the asset.
 
     HoldReason:
       type: string

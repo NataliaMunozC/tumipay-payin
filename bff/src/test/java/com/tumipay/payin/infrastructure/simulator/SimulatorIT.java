@@ -69,7 +69,9 @@ class SimulatorIT {
   }
 
   private void useNewOrder(String amount) {
-    jdbc.sql("TRUNCATE idempotency_keys, transactions, payin_status_history, payins").update();
+    jdbc.sql(
+            "TRUNCATE ledger_entries, idempotency_keys, transactions, payin_status_history, payins")
+        .update();
     CreateResult order =
         createPayin.create(
             "demo-merchant",
