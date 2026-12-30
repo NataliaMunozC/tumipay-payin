@@ -201,10 +201,12 @@ support.
 
      | Reason | Message |
      |---|---|
-     | `UNDERPAID` | Tu pago está en revisión: recibimos menos del monto indicado. |
-     | `OVERPAID` | Tu pago está en revisión: recibimos más del monto indicado. |
-     | `LATE` | Tu pago está en revisión: llegó después del vencimiento. |
-     | `REVERTED` | Tu pago está en revisión: la red revirtió la transferencia. |
+     | `UNDERPAID` | Tu pago está en revisión: recibimos menos del monto indicado. Contacta a soporte con esta referencia. |
+     | `OVERPAID` | Tu pago está en revisión: recibimos más del monto indicado. Contacta a soporte con esta referencia. |
+     | `LATE` | Tu pago está en revisión: llegó después del vencimiento. Contacta a soporte con esta referencia. |
+     | `REVERTED` | Tu pago está en revisión: la red revirtió la transferencia. No vuelvas a pagar todavía: contacta a soporte con esta referencia. |
+
+     Changed on 2026-12-29 with the approval of the user, after trying T7: each message now says what to do.
 
 9.3. WHILE the order is `EXPIRED` THE SYSTEM SHALL tell the payer not to send funds and what to do if
      they already did.

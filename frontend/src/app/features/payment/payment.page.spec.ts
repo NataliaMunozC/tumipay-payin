@@ -9,6 +9,8 @@ import { FakeEventSource } from '../../../testing/fake-event-source';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { errorInterceptor } from '../../core/error.interceptor';
+import { HoldReason } from '../../data-access/api/models/hold-reason';
+import { HOLD_REASON } from '../../data-access/api/models/hold-reason-array';
 import { PayinStatus } from '../../data-access/api/models/payin-status';
 import { PAYIN_STATUS } from '../../data-access/api/models/payin-status-array';
 import { PaymentView } from '../../data-access/api/models/payment-view';
@@ -41,7 +43,27 @@ const created = () => awaiting({ status: 'CREATED', version: 1, deposit_address:
 const paid = (status: PayinStatus, confirmations = 12) =>
   awaiting({ status, confirmations, version: 9, tx_hash: HASH, explorer_url: EXPLORER_URL });
 
+/** The network reverted the transfer. The rest is there to prove that the page does not show it. */
+const reorged = () =>
+  awaiting({
+    version: 10,
+    reorg_detected: true,
+    payment_uri: 'ethereum:0xc0de',
+    expires_at: '2026-12-29T12:30:00Z',
+  });
+const held = (hold_reason: HoldReason) => ({ ...paid('ON_HOLD'), hold_reason });
+
 // Copied by hand from docs/diagramas.md.
+const REORG =
+  'La red revirtió la transferencia que habíamos detectado. No vuelvas a pagar todavía: revisa tu wallet o contacta a soporte.';
+const STALE =
+  'No pudimos actualizar el estado. Puede estar desactualizado; seguimos intentando.';
+const HOLD_REASONS: [HoldReason, string][] = [
+  ['UNDERPAID', 'Tu pago está en revisión: recibimos menos del monto indicado. Contacta a soporte con esta referencia.'],
+  ['OVERPAID', 'Tu pago está en revisión: recibimos más del monto indicado. Contacta a soporte con esta referencia.'],
+  ['LATE', 'Tu pago está en revisión: llegó después del vencimiento. Contacta a soporte con esta referencia.'],
+  ['REVERTED', 'Tu pago está en revisión: la red revirtió la transferencia. No vuelvas a pagar todavía: contacta a soporte con esta referencia.'],
+];
 const UNSUCCESSFUL: [PayinStatus, string, string][] = [
   [
     'EXPIRED',
@@ -89,6 +111,41 @@ describe('PaymentPage', () => {
     await view.fixture.whenStable();
     return view;
   }
+
+  type OpenPage = Awaited<ReturnType<typeof setup>>;
+
+  /** The BFF reports a change through the channel. */
+  async function push(page: OpenPage, payment: PaymentView) {
+    FakeEventSource.latest.send('payment', payment);
+    await page.fixture.whenStable();
+  }
+
+  /** The channel is lost and the request that replaces it fails too. */
+  async function loseConnection(page: OpenPage) {
+    FakeEventSource.latest.fail();
+    const request = await vi.waitFor(() => page.backend.expectOne(`/api/pay/${TOKEN}`));
+    request.error(new ProgressEvent('error'));
+    await page.fixture.whenStable();
+  }
+
+  async function setupStale() {
+    const page = await setupWith(paid('DETECTED', 5));
+    await loseConnection(page);
+    return page;
+  }
+
+  async function setupFailedFirstRequest() {
+    const page = await setup();
+    page.request.error(new ProgressEvent('error'));
+    await page.fixture.whenStable();
+    return page;
+  }
+
+  const announcer = (page: OpenPage) => {
+    const region = page.container.querySelector('[aria-live="polite"]');
+    if (!region) throw new Error('There is no live region');
+    return region;
+  };
 
   const referrer = () => document.querySelector('meta[name="referrer"]');
 
@@ -271,8 +328,115 @@ describe('PaymentPage', () => {
     },
   );
 
-  describe.each([
+  it('[F2 9.2] every hold reason has a case below', () => {
+    expect(HOLD_REASONS.map(([reason]) => reason).sort()).toEqual([...HOLD_REASON].sort());
+  });
+
+  it.each(HOLD_REASONS)('[F2 9.2] ON_HOLD explains its reason: %s', async (reason, message) => {
+    await setupWith(held(reason));
+
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(screen.queryByText('Tu pago está en revisión.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copiar: Referencia' })).toBeTruthy();
+  });
+
+  it('[F2 3.7] [F2 3.8] [F2 3.10] a reorg shows its notice and the reference, and nothing to pay', async () => {
+    const { container, copy } = await setupWith(reorged());
+
+    expect(screen.getByText(REORG)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar: Referencia' }));
+    expect(copy).toHaveBeenCalledExactlyOnceWith('PAY-DEMO000001');
+
+    expect(screen.queryByText('Envía el monto exacto por la red indicada.')).toBeNull();
+    expect(screen.queryByText('Datos para el pago')).toBeNull();
+    expect(container.textContent).not.toContain('1.234567890123456789');
+    expect(container.innerHTML).not.toContain(ADDRESS);
+  });
+
+  it('[F2 3.7] the notice goes away when another transfer is detected', async () => {
+    const page = await setupWith(reorged());
+
+    await push(page, { ...paid('DETECTED', 1), version: 11 });
+
+    expect(screen.queryByText(REORG)).toBeNull();
+    expect(screen.getByText('Vimos tu transferencia. Aún no está confirmada.')).toBeTruthy();
+  });
+
+  it('[F2 6.7] [F2 6.9] warns about outdated data over the last state, until the next view', async () => {
+    const page = await setupWith(paid('DETECTED', 5));
+    const status = screen.getByRole('status');
+    expect(status.textContent?.trim()).toBe('');
+
+    await loseConnection(page);
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent?.trim()).toBe(STALE);
+    expect(screen.getByRole('progressbar', { name: 'Confirmaciones de la red 5 de 12' })).toBeTruthy();
+
+    // The channel is tried again after one second.
+    await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(2), { timeout: 3000 });
+    await push(page, paid('DETECTED', 5));
+    expect(status.textContent?.trim()).toBe('');
+  });
+
+  it('[F2 6.8] a failed first request shows the warning next to the loading state', async () => {
+    const page = await setup();
+    const status = screen.getByRole('status');
+
+    page.request.error(new ProgressEvent('error'));
+    await page.fixture.whenStable();
+
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent?.trim()).toBe(STALE);
+    expect(screen.getByText(LOADING)).toBeTruthy();
+  });
+
+  it('[F2 6.13] announces each new state in one region that exists from the start', async () => {
+    const page = await setup();
+    const region = announcer(page);
+    expect(page.container.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
+    expect(region.textContent?.trim()).toBe('');
+
+    page.request.flush(awaiting());
+    await page.fixture.whenStable();
+    expect(region.textContent).toContain('Esperando pago');
+
+    await push(page, { ...paid('DETECTED', 0), version: 3 });
+    expect(region.textContent).toContain('Pago detectado');
+    expect(region.textContent).toContain('Vimos tu transferencia. Aún no está confirmada.');
+
+    // The same state as at the beginning, but not the same news.
+    await push(page, reorged());
+    expect(region.textContent).toContain(REORG);
+
+    await push(page, { ...held('LATE'), version: 11 });
+    expect(region.textContent).toContain('llegó después del vencimiento');
+    expect(announcer(page)).toBe(region);
+  });
+
+  it('[F2 6.14] a new version of the same state does not touch the region', async () => {
+    const page = await setupWith({ ...paid('DETECTED', 1), version: 3 });
+    const changes = vi.fn();
+    new MutationObserver(changes).observe(announcer(page), {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+
+    await push(page, { ...paid('DETECTED', 2), version: 4 });
+
+    // The page did change, outside the region.
+    expect(screen.getByRole('progressbar', { name: 'Confirmaciones de la red 2 de 12' })).toBeTruthy();
+    expect(changes).not.toHaveBeenCalled();
+
+    await push(page, { ...paid('CONFIRMED'), version: 5 });
+    // Proves that the observer works.
+    expect(changes).toHaveBeenCalled();
+  });
+
+  describe.each<[string, () => Promise<OpenPage>]>([
     ['loading', setup],
+    ['loading, after a failure', setupFailedFirstRequest],
     ['unknown link', setupUnknown],
     ['CREATED', () => setupWith(created())],
     ['AWAITING_PAYMENT', () => setupWith(awaiting())],
@@ -282,6 +446,9 @@ describe('PaymentPage', () => {
     ['EXPIRED', () => setupWith(awaiting({ status: 'EXPIRED' }))],
     ['ON_HOLD', () => setupWith(paid('ON_HOLD'))],
     ['FAILED', () => setupWith(paid('FAILED'))],
+    ['reorg', () => setupWith(reorged())],
+    ['outdated data', setupStale],
+    ...HOLD_REASONS.map(([reason]) => [reason, () => setupWith(held(reason))] as [string, () => Promise<OpenPage>]),
   ])('%s', (name, open) => {
     it('[7.12] the test environment notice is visible, without a dismiss action', async () => {
       await open();
@@ -289,7 +456,7 @@ describe('PaymentPage', () => {
       // `getByText` also fails if the notice appears twice.
       expect(screen.getByText(NOTICE).closest('.sr-only, [aria-hidden], [hidden]')).toBeNull();
       expect(screen.queryByRole('button', { name: /cerrar|ocultar|descartar/i })).toBeNull();
-      expect(screen.queryByText(LOADING) !== null).toBe(name === 'loading');
+      expect(screen.queryByText(LOADING) !== null).toBe(name.startsWith('loading'));
     });
 
     it('[11.2] no axe violations', async () => {

@@ -26,7 +26,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
 - [x] **T4** — SSE channel
 - [x] **T5** — Simulator and script scenarios
 - [x] **T6** — `PaymentStore` with reconnection
-- [ ] **T7** — States and notices on the payment page
+- [x] **T7** — States and notices on the payment page
 - [ ] **T8** — Countdown and QR code
 
 ## Requirements coverage
@@ -270,7 +270,7 @@ when the channel returned.
 
 ### T7 — States and notices on the payment page
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 3.7, 3.8, 3.10, 6.7–6.9 (warning), 6.13, 6.14, 9.2–9.4, 11.2; design "Frontend"
 - **Depends on:** T5, T6
 
@@ -295,7 +295,18 @@ when the channel returned.
 
 **Decision log:**
 
-**Outcome:**
+- The live region holds the badge and its message, and is read as a whole (`aria-atomic`). The reorg notice
+  is that message, so the return to `AWAITING_PAYMENT` is announced too.
+- `REORG_MESSAGE` lives next to `HOLD_MESSAGES`: both are approved texts of `docs/diagramas.md`.
+- Trying it, the user noticed that the hold messages did not say what to do. The 4 texts of 9.2 now ask to
+  contact support, with the approval of the user (2026-12-29).
+- The first version of the `MutationObserver` test proved nothing, because its records had already been
+  delivered. It now ends with a change that the observer must see.
+
+**Outcome:** Done on 2026-12-29. 9 page tests failed before the change. `typecheck`, `test` and `lint` pass
+(339 frontend and 15 script tests; the BFF did not change since T6, so its tests were not repeated). Four
+faults introduced in a copy were detected. The user checked in the browser every hold reason, the reorg
+notice and the warning, by stopping and starting the BFF. It also closes T25 of feature 1.
 
 ### T8 — Countdown and QR code
 

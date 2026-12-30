@@ -1,3 +1,4 @@
+import { HoldReason } from '../../data-access/api/models/hold-reason';
 import { PayinStatus } from '../../data-access/api/models/payin-status';
 
 /** Drawn with strokes on a 24 x 24 grid. */
@@ -74,7 +75,7 @@ export const STATUS_PRESENTATION: Readonly<Record<PayinStatus, StatusPresentatio
     label: 'En revisión',
     icon: 'pause',
     colors: WARNING,
-    // The contract has no field for the reason yet. Feature 2 adds it.
+    // The payer reads the one of `HOLD_MESSAGES`, which has the reason.
     message: 'Tu pago está en revisión.',
   },
   FAILED: {
@@ -84,3 +85,19 @@ export const STATUS_PRESENTATION: Readonly<Record<PayinStatus, StatusPresentatio
     message: 'No pudimos procesar la orden. Contacta a soporte.',
   },
 };
+
+/** What the payer reads while `ON_HOLD`. Protected, as the table above. */
+export const HOLD_MESSAGES: Readonly<Record<HoldReason, string>> = {
+  UNDERPAID:
+    'Tu pago está en revisión: recibimos menos del monto indicado. Contacta a soporte con esta referencia.',
+  OVERPAID:
+    'Tu pago está en revisión: recibimos más del monto indicado. Contacta a soporte con esta referencia.',
+  LATE:
+    'Tu pago está en revisión: llegó después del vencimiento. Contacta a soporte con esta referencia.',
+  REVERTED:
+    'Tu pago está en revisión: la red revirtió la transferencia. No vuelvas a pagar todavía: contacta a soporte con esta referencia.',
+};
+
+/** What the payer reads while `AWAITING_PAYMENT` after a reorg. Protected, as the table above. */
+export const REORG_MESSAGE =
+  'La red revirtió la transferencia que habíamos detectado. No vuelvas a pagar todavía: revisa tu wallet o contacta a soporte.';

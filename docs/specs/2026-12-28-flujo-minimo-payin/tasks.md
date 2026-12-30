@@ -109,7 +109,7 @@ The criteria that stay open because of change 2, and its deadline, are listed in
 
 After feature 2 and before the console:
 
-- [ ] **T25** — State announcements and outdated-data warning
+- [x] **T25** — State announcements and outdated-data warning
 - [ ] **T26** — Token privacy and trace id in BFF logs
 - [ ] **T27** — Global error handler
 - [ ] **T29** — Playwright setup and run instructions
@@ -1422,7 +1422,7 @@ T24b. The e2e loop still has to confirm 11.6.
 
 ### T25 — State announcements and outdated-data warning
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 8.5, 8.6 (browser half), 11.3, 11.4; design "Pages"
 - **Depends on:** T24b
 
@@ -1447,7 +1447,8 @@ announcements.
 
 **Decision log:**
 
-**Outcome:**
+**Outcome:** Done on 2026-12-29 by T7 of `docs/specs/2026-12-29-tiempo-real/tasks.md`, whose criteria 6.7–6.9,
+6.13 and 6.14 replace 8.5, 8.6, 11.3 and 11.4. The tests carry those numbers.
 
 ### T26 — Token privacy and trace id in BFF logs
 
@@ -1561,21 +1562,19 @@ from the README.
 
 - **Feature 1 is not finished** until `/verify-implementation` passes. It runs after T29, because it
   requires every task to be `Done`.
-- **Deferred tasks:** T25, T26, T27 and T29 close after feature 2 and before the console (feature 3)
+- **Deferred tasks:** T26, T27 and T29 (T25 is done) close after feature 2 and before the console (feature 3)
   starts. Deadline: Tuesday 2026-12-29, at night.
 - **Criteria still open because of that order:**
 
   | Criterion | Pending part | Closed by |
   |---|---|---|
   | 6.5 | The link token stays out of BFF logs and browser error records | T26, T27 |
-  | 8.5, 8.6 | The visible outdated-data warning; T22 covers the state | T25 |
   | 9.13 | The script against the full application, in a browser | T29, then `/verify-implementation` |
   | 10.5 | The trace id in BFF logs | T26 |
   | 10.6 | Recording of unhandled browser errors | T27 |
   | 10.7 | No personal data in BFF logs or browser error records | T26, T27 |
   | 11.1 | Keyboard use and visible focus in a real browser | T29, then `/verify-implementation` |
   | 11.2 | axe on real pages, contrast included | T29, then `/verify-implementation` |
-  | 11.3, 11.4 | State announcements, without repeating them | T25 |
   | 11.6 | The layout at 320 px in a real browser | T29, then `/verify-implementation` |
 
 - **`ON_HOLD` reason:** `docs/diagramas.md` shows a reason, but `PaymentView` has no field for it.

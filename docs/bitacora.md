@@ -321,3 +321,14 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Seis errores
   introducidos a propósito en una copia fueron detectados. Natalia lo probó en el navegador: con el BFF
   apagado la página conservó el estado, y al volver el canal se detuvieron las consultas.
+
+### T7 — Motivos, aviso de reorg y datos desactualizados (2026-12-29)
+
+- **Generó:** los mensajes de cada motivo de `ON_HOLD`, el aviso de reorg sin los datos de pago, la advertencia
+  de datos desactualizados y la zona que anuncia cada estado, con sus tests.
+- **Se corrigió:** al probarlo, Natalia notó que los motivos no decían qué hacer. Aprobó cuatro textos nuevos,
+  que piden contactar a soporte, y se cambió el criterio 9.2 del spec. Un test que no probaba nada (el de no
+  repetir anuncios) también se corrigió.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` del frontend y `lint` en verde.
+  Cuatro errores introducidos a propósito en una copia fueron detectados. Natalia probó en el navegador todos
+  los motivos, el reorg y el aviso, apagando y encendiendo el BFF. Cierra también T25 de la feature 1.

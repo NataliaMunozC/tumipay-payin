@@ -9,7 +9,11 @@ import { AddressDisplay } from '../../shared/ui/address-display';
 import { AmountDisplay } from '../../shared/ui/amount-display';
 import { ConfirmationProgress } from '../../shared/ui/confirmation-progress';
 import { StatusBadge } from '../../shared/ui/status-badge';
-import { STATUS_PRESENTATION } from '../../shared/ui/status-presentation';
+import {
+  HOLD_MESSAGES,
+  REORG_MESSAGE,
+  STATUS_PRESENTATION,
+} from '../../shared/ui/status-presentation';
 import { PaymentStore } from './payment.store';
 
 /** States in which the payer may have to give the reference to support, so it can be copied. */
@@ -28,18 +32,33 @@ const SUPPORT_STATUSES: readonly PayinStatus[] = ['EXPIRED', 'ON_HOLD', 'FAILED'
     </ng-template>
 
     <div class="mx-auto grid max-w-md grid-cols-1 gap-6 p-4">
-      <h1 class="text-2xl font-semibold text-brand-900">Pago en stablecoins</h1>
+      <div>
+        <h1 class="text-2xl font-semibold text-brand-900">Pago en stablecoins</h1>
+        <!-- Both regions exist from the start: screen readers only announce what changes in them. -->
+        <div role="status">
+          @if (store.stale()) {
+            <p
+              class="mt-4 rounded-card bg-status-warning-soft p-4 font-medium text-status-warning"
+            >
+              No pudimos actualizar el estado. Puede estar desactualizado; seguimos intentando.
+            </p>
+          }
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          @if (store.view(); as payment) {
+            <div class="mt-6 grid justify-items-start gap-2">
+              <app-status-badge [status]="payment.status" />
+              <p>{{ message() }}</p>
+            </div>
+          }
+        </div>
+      </div>
 
       @if (store.notFound()) {
         <ng-container [ngTemplateOutlet]="notice" />
         <p>{{ notFoundMessage }}</p>
       } @else if (store.view(); as payment) {
-        <div class="grid justify-items-start gap-2">
-          <app-status-badge [status]="payment.status" />
-          <p>{{ message() }}</p>
-        </div>
-
-        @if (payment.status === 'AWAITING_PAYMENT') {
+        @if (payment.status === 'AWAITING_PAYMENT' && !payment.reorg_detected) {
           <section
             class="grid grid-cols-1 gap-6 rounded-card border border-brand-200 bg-white p-4"
             aria-labelledby="instructions-heading"
@@ -146,11 +165,19 @@ export class PaymentPage {
   protected readonly notFoundMessage = errorMessage('PAYIN_NOT_FOUND');
   protected readonly message = computed(() => {
     const view = this.store.view();
-    return view ? STATUS_PRESENTATION[view.status].message : '';
+    if (!view) {
+      return '';
+    }
+    if (view.reorg_detected) {
+      return REORG_MESSAGE;
+    }
+    return view.hold_reason
+      ? HOLD_MESSAGES[view.hold_reason]
+      : STATUS_PRESENTATION[view.status].message;
   });
   protected readonly needsSupport = computed(() => {
     const view = this.store.view();
-    return !!view && SUPPORT_STATUSES.includes(view.status);
+    return !!view && (view.reorg_detected || SUPPORT_STATUSES.includes(view.status));
   });
   protected readonly amount = computed(() => BigInt(this.store.view()?.amount ?? '0'));
 

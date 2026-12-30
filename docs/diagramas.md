@@ -51,8 +51,17 @@ El color nunca va solo: siempre lo acompañan el ícono y el texto.
 | CONFIRMED | Confirmado, por acreditar | Azul | Un check | La red confirmó tu pago. Falta acreditarlo al comercio. | Ver transacción |
 | SETTLED | Pago completado | Verde | Doble check | El pago fue acreditado al comercio. | Ver resumen y transacción |
 | EXPIRED | Vencida | Gris | Reloj tachado | La orden venció. No envíes fondos. Si ya enviaste, contacta a soporte con esta referencia. | Copiar referencia |
-| ON_HOLD | En revisión | Ámbar | Pausa | Tu pago está en revisión: *motivo*. | Copiar referencia |
+| ON_HOLD | En revisión | Ámbar | Pausa | Según el motivo, en la tabla siguiente | Copiar referencia |
 | FAILED | Error | Rojo | Alerta | No pudimos procesar la orden. Contacta a soporte. | Copiar referencia |
+ 
+**Motivos de ON_HOLD:**
+ 
+| Motivo | Mensaje al pagador |
+|---|---|
+| UNDERPAID | Tu pago está en revisión: recibimos menos del monto indicado. Contacta a soporte con esta referencia. |
+| OVERPAID | Tu pago está en revisión: recibimos más del monto indicado. Contacta a soporte con esta referencia. |
+| LATE | Tu pago está en revisión: llegó después del vencimiento. Contacta a soporte con esta referencia. |
+| REVERTED | Tu pago está en revisión: la red revirtió la transferencia. No vuelvas a pagar todavía: contacta a soporte con esta referencia. |
  
 **Regresión por reorg:** al volver a AWAITING_PAYMENT, la página avisa: "La red revirtió la transferencia que habíamos detectado. No vuelvas a pagar todavía: revisa tu wallet o contacta a soporte." La transacción revertida queda en el historial.
  
