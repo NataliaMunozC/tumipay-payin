@@ -104,6 +104,13 @@ Aprobadas el 28 de diciembre de 2026. Se declaran en el README.
 5. **Un solo pago por orden:** no se suman transferencias parciales.
 6. **Inicio de la vigencia:** el tiempo de expiración corre desde que se asigna la dirección, no desde que se crea la orden.
  
+## Pendiente de explicar en el README
+
+- **La dirección de depósito no se asigna sola (2026-12-29).** Una orden nueva queda en "Preparando" (`CREATED`)
+  hasta que el simulador le asigna la dirección, con `scripts/simulate-payin.mjs` (es su primer paso) o con el
+  evento `ASSIGN_ADDRESS`. No es un error ni depende de la vigencia. Motivo: en producción la asigna otro
+  servicio, que puede tardar o fallar, y así se puede mostrar cada estado. Incluir el comando para continuar.
+
 ## Estado
  
 - [x] Diagramas de estados, flujo, contexto, contenedores y componentes frontend (`docs/diagramas.md`)

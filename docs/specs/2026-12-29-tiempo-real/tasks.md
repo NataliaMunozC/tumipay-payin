@@ -27,7 +27,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
 - [x] **T5** — Simulator and script scenarios
 - [x] **T6** — `PaymentStore` with reconnection
 - [x] **T7** — States and notices on the payment page
-- [ ] **T8** — Countdown and QR code
+- [x] **T8** — Countdown and QR code
 
 ## Requirements coverage
 
@@ -310,7 +310,7 @@ notice and the warning, by stopping and starting the BFF. It also closes T25 of 
 
 ### T8 — Countdown and QR code
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 3.8 and 9.4 (QR code and countdown), 7.1–7.5, 8.3–8.6, 11.1–11.3; design "Frontend"
 - **Depends on:** T6, T7
 
@@ -334,7 +334,21 @@ notice and the warning, by stopping and starting the BFF. It also closes T25 of 
 
 **Decision log:**
 
-**Outcome:**
+- `ServerClock` moved from the store to the countdown, because `shared` must not depend on a feature.
+- Zero is final for each expiration time: a clock that arrives slightly behind does not bring the count back
+  nor report zero twice.
+- The QR code is one SVG path drawn by the template, always dark on white and with a margin of 4 modules.
+- If the QR code cannot be downloaded, the page says so and points to the amount and the address.
+- `task-verifier` reviewed T6 and T7 (PASS) and T8 (no defects; only the manual check was pending). It found
+  that, since T7, an order that stopped existing kept its last state next to the unknown-link message. The
+  store now clears the view, with a test. Two tests that it missed were added: the QR code receives the
+  `payment_uri` of the order, and the message when it cannot be downloaded.
+
+**Outcome:** Done on 2026-12-29. The tests failed before the change. The frontend `typecheck`, `lint` and
+the 370 frontend tests pass; the BFF and script tests were not repeated, because their code did not change. The
+QR code is in its own lazy chunk (11 kB) and Storybook builds. A separate reader decoded the drawn code back to
+the exact URI. The faults introduced in a copy made 16 tests fail. The user approved the four new texts and
+checked in the browser the countdown, the scan, 320 px and the arrival at zero.
 
 ## Open items
 

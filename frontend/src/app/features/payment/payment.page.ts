@@ -8,6 +8,8 @@ import { PayinStatus } from '../../data-access/api/models/payin-status';
 import { AddressDisplay } from '../../shared/ui/address-display';
 import { AmountDisplay } from '../../shared/ui/amount-display';
 import { ConfirmationProgress } from '../../shared/ui/confirmation-progress';
+import { ExpirationCountdown } from '../../shared/ui/expiration-countdown';
+import { PaymentQr } from '../../shared/ui/payment-qr';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import {
   HOLD_MESSAGES,
@@ -22,7 +24,15 @@ const SUPPORT_STATUSES: readonly PayinStatus[] = ['EXPIRED', 'ON_HOLD', 'FAILED'
 /** Public and read-only: shows the payer what the BFF reports about one order. */
 @Component({
   selector: 'app-payment-page',
-  imports: [AddressDisplay, AmountDisplay, ConfirmationProgress, NgTemplateOutlet, StatusBadge],
+  imports: [
+    AddressDisplay,
+    AmountDisplay,
+    ConfirmationProgress,
+    ExpirationCountdown,
+    NgTemplateOutlet,
+    PaymentQr,
+    StatusBadge,
+  ],
   providers: [PaymentStore],
   template: `
     <ng-template #notice>
@@ -66,6 +76,15 @@ const SUPPORT_STATUSES: readonly PayinStatus[] = ['EXPIRED', 'ON_HOLD', 'FAILED'
             <h2 id="instructions-heading" class="text-xl font-semibold text-brand-900">
               Datos para el pago
             </h2>
+            @if (payment.expires_at; as expiresAt) {
+              @if (store.serverClock(); as clock) {
+                <app-expiration-countdown
+                  [expiresAt]="expiresAt"
+                  [clock]="clock"
+                  (reachedZero)="store.refresh()"
+                />
+              }
+            }
             <dl class="grid grid-cols-1 gap-4">
               <div>
                 <dt class="text-sm text-muted">Monto exacto</dt>
@@ -90,6 +109,18 @@ const SUPPORT_STATUSES: readonly PayinStatus[] = ['EXPIRED', 'ON_HOLD', 'FAILED'
             <ng-container [ngTemplateOutlet]="notice" />
             @if (payment.deposit_address; as address) {
               <app-address-display label="Dirección de depósito" [value]="address" />
+            }
+            @if (payment.payment_uri; as uri) {
+              <div class="grid justify-items-center gap-2">
+                <p>También puedes escanear este código con tu wallet.</p>
+                @defer {
+                  <app-payment-qr [uri]="uri" />
+                } @placeholder {
+                  <div class="aspect-square w-full max-w-64"></div>
+                } @error {
+                  <p>No pudimos cargar el código QR. Usa el monto y la dirección.</p>
+                }
+              </div>
             }
           </section>
         } @else {

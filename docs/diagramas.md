@@ -168,7 +168,7 @@ flowchart TB
  
 ## 5. Componentes frontend
  
-Estado al cerrar T6 de la feature 2. Las flechas van de quien usa a quien es usado.
+Estado al cerrar T8 de la feature 2. Las flechas van de quien usa a quien es usado.
  
 ```mermaid
 flowchart TB
@@ -184,7 +184,7 @@ flowchart TB
     end
  
     subgraph shared["shared: piezas reutilizables, sin acceso al BFF"]
-        ui["<b>shared/ui</b><br/>[Componentes]<br/>StatusBadge, AmountDisplay,<br/>AddressDisplay, ConfirmationProgress"]
+        ui["<b>shared/ui</b><br/>[Componentes]<br/>StatusBadge, AmountDisplay,<br/>AddressDisplay, ConfirmationProgress,<br/>ExpirationCountdown, PaymentQr"]
         money["<b>shared/money</b><br/>[Funciones]<br/>toMinorUnits, formatMinorUnits"]
     end
  

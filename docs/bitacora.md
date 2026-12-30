@@ -332,3 +332,14 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` del frontend y `lint` en verde.
   Cuatro errores introducidos a propósito en una copia fueron detectados. Natalia probó en el navegador todos
   los motivos, el reorg y el aviso, apagando y encendiendo el BFF. Cierra también T25 de la feature 1.
+
+### T8 — Cuenta regresiva y código QR (2026-12-29)
+
+- **Generó:** la cuenta regresiva con la hora del servidor y el código QR de la URI de pago, con sus tests e
+  historias de Storybook. Agregó la dependencia aprobada `uqr`, con versión exacta.
+- **Se corrigió:** `task-verifier` revisó T6 a T8 y encontró que, si una orden dejaba de existir con la página
+  abierta, su último estado seguía visible. Se corrigió con un test, y se agregaron otros dos que faltaban.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `lint` y los 370 tests del frontend en
+  verde. Un lector independiente leyó el QR dibujado, y los errores introducidos a propósito en una copia
+  fueron detectados. Natalia aprobó los textos y probó en el navegador la cuenta, el escaneo, los 320 px y la
+  llegada a cero.

@@ -1,7 +1,8 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { fireEvent, render, screen, within } from '@testing-library/angular';
 import { expectNoAxeViolations } from '../../../testing/axe';
@@ -14,6 +15,7 @@ import { HOLD_REASON } from '../../data-access/api/models/hold-reason-array';
 import { PayinStatus } from '../../data-access/api/models/payin-status';
 import { PAYIN_STATUS } from '../../data-access/api/models/payin-status-array';
 import { PaymentView } from '../../data-access/api/models/payment-view';
+import { PaymentQr } from '../../shared/ui/payment-qr';
 
 const TOKEN = 'demo-token';
 const ADDRESS = '0x52908400098527886E0F7030069857D2E4169EE7';
@@ -38,6 +40,10 @@ const awaiting = (changes: Partial<PaymentView> = {}): PaymentView => ({
   reorg_detected: false,
   ...changes,
 });
+const URI = `ethereum:0xc0de@11155111/transfer?address=${ADDRESS}&uint256=1234567890123456789`;
+/** As the BFF sends it: with everything needed to pay. */
+const payable = (changes: Partial<PaymentView> = {}) =>
+  awaiting({ payment_uri: URI, expires_at: '2026-12-29T12:30:00Z', ...changes });
 const created = () => awaiting({ status: 'CREATED', version: 1, deposit_address: null });
 /** An order whose transfer was seen. It keeps the address, as the BFF does. */
 const paid = (status: PayinStatus, confirmations = 12) =>
@@ -48,7 +54,7 @@ const reorged = () =>
   awaiting({
     version: 10,
     reorg_detected: true,
-    payment_uri: 'ethereum:0xc0de',
+    payment_uri: URI,
     expires_at: '2026-12-29T12:30:00Z',
   });
 const held = (hold_reason: HoldReason) => ({ ...paid('ON_HOLD'), hold_reason });
@@ -79,7 +85,7 @@ describe('PaymentPage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   /** Opens the link through the real routes, as the payer does. */
-  async function setup() {
+  async function setup(deferBlockBehavior = DeferBlockBehavior.Playthrough) {
     const copy = vi.fn((text: string) => text !== '');
     const view = await render(App, {
       providers: [
@@ -88,6 +94,8 @@ describe('PaymentPage', () => {
         { provide: Clipboard, useValue: { copy } },
       ],
       routes,
+      // By default `@defer` blocks do not load, and "no QR code" would prove nothing.
+      deferBlockBehavior,
       initialRoute: `/pay/${TOKEN}`,
     });
     const backend = TestBed.inject(HttpTestingController);
@@ -175,6 +183,24 @@ describe('PaymentPage', () => {
     expect(screen.getByText(/Este enlace no es válido/)).toBeTruthy();
     expect(screen.queryByText(LOADING)).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('[6.3] an order that stops existing does not keep its last state', async () => {
+    const page = await setupWith(paid('SETTLED'));
+    expect(screen.getByText('Pago completado')).toBeTruthy();
+
+    FakeEventSource.latest.fail();
+    const request = await vi.waitFor(() => page.backend.expectOne(`/api/pay/${TOKEN}`));
+    request.flush(
+      { code: 'PAYIN_NOT_FOUND', trace_id: 'bff-trace' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    await page.fixture.whenStable();
+
+    expect(screen.getByText(/Este enlace no es válido/)).toBeTruthy();
+    expect(screen.queryByText('Pago completado')).toBeNull();
+    expect(announcer(page).textContent?.trim()).toBe('');
+    expect(screen.queryByText(/PAY-DEMO000001/)).toBeNull();
   });
 
   it('[6.4] extra private fields in a stubbed response never reach the page', async () => {
@@ -351,6 +377,87 @@ describe('PaymentPage', () => {
     expect(screen.queryByText('Datos para el pago')).toBeNull();
     expect(container.textContent).not.toContain('1.234567890123456789');
     expect(container.innerHTML).not.toContain(ADDRESS);
+  });
+
+  const findQr = () => screen.findByRole('img', { name: /^Código QR/ });
+
+  it('[F2 8.3] [F2 8.5] shows the QR code next to the copyable amount and address', async () => {
+    const { fixture } = await setupWith(payable());
+
+    expect(await findQr()).toBeTruthy();
+    const qr = fixture.debugElement.query(By.directive(PaymentQr)).componentInstance as PaymentQr;
+    expect(qr.uri()).toBe(URI);
+    expect(screen.getByText('1.234567890123456789 USDC')).toBeTruthy();
+    expect(screen.getByText(ADDRESS)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copiar: Monto' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copiar: Dirección de depósito' })).toBeTruthy();
+  });
+
+  it('says so when the QR code cannot be downloaded, and keeps the amount and address', async () => {
+    const page = await setup(DeferBlockBehavior.Manual);
+    page.request.flush(payable());
+    await page.fixture.whenStable();
+
+    const [block] = await page.fixture.getDeferBlocks();
+    await block?.render(DeferBlockState.Error);
+
+    expect(
+      screen.getByText('No pudimos cargar el código QR. Usa el monto y la dirección.'),
+    ).toBeTruthy();
+    expect(screen.getByText(ADDRESS)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copiar: Monto' })).toBeTruthy();
+  });
+
+  it('[F2 7.1] [F2 7.5] shows the countdown outside the live region', async () => {
+    const page = await setupWith(payable());
+
+    const timer = screen.getByRole('timer');
+    expect(timer.textContent).toMatch(/Tiempo para pagar: (30:00|29:5\d)/);
+    expect(announcer(page).contains(timer)).toBe(false);
+    expect(timer.closest('[aria-live], [role="status"]')).toBeNull();
+  });
+
+  it('[F2 7.3] [F2 7.4] zero asks the BFF once, and only the BFF says that it expired', async () => {
+    const page = await setupWith(payable({ expires_at: '2026-12-29T12:00:00Z' }));
+    expect(screen.getByRole('timer').textContent?.trim()).toBe('Comprobando la orden…');
+
+    const request = await vi.waitFor(() => page.backend.expectOne(`/api/pay/${TOKEN}`));
+    request.flush(
+      payable({ expires_at: '2026-12-29T12:00:00Z', server_time: '2026-12-29T12:00:01Z' }),
+    );
+    await page.fixture.whenStable();
+    expect(screen.getByText('Esperando pago')).toBeTruthy();
+    expect(screen.queryByText('Vencida')).toBeNull();
+    // More than one second of the countdown.
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    page.backend.expectNone(`/api/pay/${TOKEN}`);
+
+    await push(page, payable({ status: 'EXPIRED', version: 3 }));
+    expect(screen.getByText('Vencida')).toBeTruthy();
+  });
+
+  it.each<[string, () => PaymentView]>([
+    ['a reorg', reorged],
+    ['EXPIRED', () => payable({ status: 'EXPIRED', version: 3 })],
+    ['DETECTED', () => payable({ status: 'DETECTED', version: 3 })],
+  ])('[F2 3.8] [F2 9.4] removes the QR code and the countdown after %s', async (_, next) => {
+    // Starts with both, so their absence afterwards means something.
+    const page = await setupWith(payable());
+    await findQr();
+    expect(screen.getByRole('timer')).toBeTruthy();
+
+    await push(page, next());
+
+    expect(screen.queryByRole('img', { name: /^Código QR/ })).toBeNull();
+    expect(screen.queryByRole('timer')).toBeNull();
+    expect(page.container.innerHTML).not.toContain('ethereum:');
+  });
+
+  it('[F2 11.2] no axe violations with the QR code and the countdown', async () => {
+    const { container } = await setupWith(payable());
+    await findQr();
+
+    await expectNoAxeViolations(container);
   });
 
   it('[F2 3.7] the notice goes away when another transfer is detected', async () => {

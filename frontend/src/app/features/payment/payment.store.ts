@@ -25,18 +25,12 @@ import { ApiError } from '../../core/api-error';
 import { PaymentView } from '../../data-access/api/models/payment-view';
 import { PaymentService } from '../../data-access/api/services/payment.service';
 import { PaymentChannel } from '../../data-access/realtime/payment-channel';
+import { ServerClock } from '../../shared/ui/expiration-countdown';
 
 const POLLING_MS = 3000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
 type PollResult = { view: PaymentView } | { failure: unknown };
-
-/** The time of the BFF, and when it was received according to `performance.now()`. */
-export interface ServerClock {
-  /** Milliseconds since the epoch. */
-  serverTime: number;
-  receivedAt: number;
-}
 
 /**
  * Follows one order through the real-time channel, and by polling while the channel is down.
@@ -164,6 +158,8 @@ export class PaymentStore {
     this.isNotFound.set(notFound);
     this.isStale.set(!notFound);
     if (notFound) {
+      // Its last state means nothing without the order.
+      this.currentView.set(null);
       this.finished$.next();
     }
   }
