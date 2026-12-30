@@ -36,7 +36,7 @@ traces to the requirements and records the decisions made while implementing it.
 ## Task overview
 
 - [x] **T1** — Contract, ledger and `GET /api/balances`
-- [ ] **T2** — List with filters and console layout
+- [x] **T2** — List with filters and console layout
 - [ ] **T3** — Order detail, without real time
 - [ ] **T4** — Exceptions tray and balances screen
 - [ ] **T5** — Real time of the detail
@@ -164,7 +164,7 @@ reorg.
 
 ### T2 — List with filters and console layout
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 2.1–2.7, 3.1–3.8, 7.1–7.4, 8.7 and 8.8 (table); design "BFF" (`ConsoleQueries`, pagination),
   "Frontend"
 - **Depends on:** T1
@@ -245,7 +245,20 @@ layout.
 
 **Decision log:**
 
-**Outcome:**
+- `ConfirmationProgress` has a new `compact` input, which shows only "3 de 5": the text for the payer does not
+  fit in a table. It is not in the design; it has its test and its story.
+- The filters apply with a button, not on each change, so that writing a search does not send many requests.
+- A URL with `after` and `before` keeps only `after`. The BFF rejects both together.
+- `task-verifier` found two weak points in the tests, not in the code: the confirmations with two transactions,
+  and the form filled from a URL when the catalog arrives later. Both have their test now.
+- Known and left out: on a 1280 px screen the date column may need to scroll the table; and a year of more than
+  four digits in a date is ignored without a message.
+
+**Outcome:** Done on 2026-12-30, verified by `task-verifier` (PASS), with the labels approved by
+the user. 196 unit and 186 integration tests in the BFF, 426 in the frontend and 15 of the scripts pass, and the
+e2e suite passes 6/6. The tests of the position, the end of the range, the hash in capitals, the late response, the
+23-hour day, the focus and the browser history fail when the fault is injected. In the browser: filter, reload,
+back, an unknown position, and the keyboard scroll of the table at 320 px.
 
 ### T3 — Order detail, without real time
 

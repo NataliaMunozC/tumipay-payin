@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 /**
  * Shows the network confirmations that the backend reports. It is not a live region: a new
@@ -7,7 +7,9 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 @Component({
   selector: 'app-confirmation-progress',
   template: `
-    @if (required() === 1) {
+    @if (compact()) {
+      {{ current() }} de {{ required() }}
+    } @else if (required() === 1) {
       <p>
         @if (current() === 0) {
           Esta red solo necesita una confirmación. La estamos esperando.
@@ -36,4 +38,6 @@ export class ConfirmationProgress {
   readonly current = input.required<number>();
   /** Confirmations that the network requires, as the backend reports them. */
   readonly required = input.required<number>();
+  /** Only the count, for a table whose header already names it. */
+  readonly compact = input(false, { transform: booleanAttribute });
 }

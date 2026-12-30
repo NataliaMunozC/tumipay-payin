@@ -43,10 +43,27 @@ describe('ConfirmationProgress', () => {
     },
   );
 
+  it.each([
+    [3, 5, '3 de 5'],
+    [0, 1, '0 de 1'],
+  ])(
+    '[12.2] compact shows only the count, also for a single one: %i of %i',
+    async (current, required, text) => {
+      const { container } = await render(ConfirmationProgress, {
+        inputs: { current, required, compact: true },
+      });
+
+      expect(container.textContent?.trim()).toBe(text);
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    },
+  );
+
   it('is not a live region, so a new confirmation is not announced', async () => {
     const { container } = await setup(5, 12);
 
-    expect(container.querySelector('[aria-live], [role="status"], [role="alert"], output')).toBeNull();
+    expect(
+      container.querySelector('[aria-live], [role="status"], [role="alert"], output'),
+    ).toBeNull();
   });
 
   it('[12.2] has stories for none, partial, complete and single confirmation', () => {
@@ -56,6 +73,11 @@ describe('ConfirmationProgress', () => {
     expect(stories.Complete.args).toEqual({ current: 12, required: 12 });
     expect(stories.SinglePending.args).toEqual({ current: 0, required: 1 });
     expect(stories.SingleReceived.args).toEqual({ current: 1, required: 1 });
+    expect(stories.Compact.args).toEqual({
+      current: 5,
+      required: 12,
+      compact: true,
+    });
   });
 
   it.each([

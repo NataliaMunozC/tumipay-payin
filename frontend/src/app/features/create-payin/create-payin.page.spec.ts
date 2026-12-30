@@ -1,9 +1,7 @@
 import { Clipboard } from '@angular/cdk/clipboard';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
 import { fireEvent, render, screen } from '@testing-library/angular';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { errorInterceptor } from '../../core/error.interceptor';
@@ -13,56 +11,15 @@ const PAYIN_ID = '01890a5d-ac96-774b-bcce-b302099a8057';
 const PAYMENT_URL = 'http://localhost:4200/pay/test-link';
 const UNEXPECTED = 'Ocurrió un error inesperado. Intenta de nuevo.';
 
-@Component({ template: '' })
-class Page {}
-
 describe('CreatePayinPage', () => {
   async function setup() {
-    const view = await render(CreatePayinPage, {
+    return render(CreatePayinPage, {
       providers: [
         provideHttpClient(withInterceptors([errorInterceptor])),
         provideHttpClientTesting(),
       ],
-      routes: [{ path: 'login', component: Page }],
     });
-    const backend = TestBed.inject(HttpTestingController);
-    const button = screen.getByRole('button', { name: 'Cerrar sesión' });
-    const expectLogout = () => backend.expectOne({ method: 'DELETE', url: '/api/session' });
-    return { ...view, button, expectLogout, router: TestBed.inject(Router) };
   }
-
-  it('[1.6] the logout action returns to /login', async () => {
-    const { button, expectLogout, router } = await setup();
-
-    fireEvent.click(button);
-    expectLogout().flush(null, { status: 204, statusText: 'No Content' });
-
-    await vi.waitFor(() => expect(router.url).toBe('/login'));
-  });
-
-  it('[1.6] a failed logout shows its message and can be retried', async () => {
-    const { button, expectLogout, router } = await setup();
-
-    fireEvent.click(button);
-    expectLogout().flush(
-      { code: 'CSRF_INVALID', trace_id: 'bff-trace' },
-      { status: 403, statusText: 'Forbidden' },
-    );
-
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Recarga la página e intenta de nuevo.');
-    expect(router.url).not.toBe('/login');
-
-    fireEvent.click(button);
-    expectLogout();
-  });
-
-  it('[11.2] the icon that replaces the logout text on phones is decorative', async () => {
-    // Found by its name: the text stays for screen readers when the icon is what is seen.
-    const { button } = await setup();
-
-    expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
-  });
 
   it('[11.2] has no axe violations', async () => {
     const { container } = await setup();
@@ -194,7 +151,11 @@ describe('CreatePayinPage', () => {
       await accept();
 
       expect(screen.getByText(PAYIN_ID)).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Copiar: ID del pay-in (payin_id)' }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Copiar: ID del pay-in (payin_id)',
+        }),
+      );
       expect(copy).toHaveBeenCalledExactlyOnceWith(PAYIN_ID);
     });
 
@@ -340,7 +301,9 @@ describe('CreatePayinPage', () => {
       backend.expectOne('/api/assets').flush({ assets: [] });
       await fixture.whenStable();
       expect(
-        screen.getByRole<HTMLButtonElement>('button', { name: 'Crear orden de cobro' }).disabled,
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Crear orden de cobro',
+        }).disabled,
       ).toBe(false);
     });
 

@@ -412,3 +412,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se corrigió:** un test propio que llamaba dos veces al servicio y fallaba sin que hubiera un error en el código.
 - **Se validó:** todas las suites, `task-verifier` con fallos introducidos en copias, y la aplicación real: el saldo
   subió al acreditar y volvió a cero con un reorg. La base local se recreó con autorización.
+
+### Consola, T2: listado con filtros y layout (2026-12-30)
+
+- **Generó:** `GET /api/payins` con filtros, búsqueda y páginas por posición; el layout de la consola y la pantalla
+  del listado, con los filtros en la URL.
+- **Se corrigió:** un formateador cambió archivos ajenos a la tarea y se restauraron. `task-verifier` pidió dos
+  tests más, sin errores en el código.
+- **Se validó:** todas las suites, los e2e de la feature 1, fallos introducidos en una copia y un recorrido en el
+  navegador, también con teclado a 320 px.
