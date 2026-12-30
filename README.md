@@ -7,7 +7,7 @@ pública que se actualiza en tiempo real. Un BFF simula el servicio de Pay-in y 
 
 ## Requisitos
 
-- Node.js 24 (24.15 o superior) y npm
+- Node.js 24 (24.16 o superior) y npm
 - Java 21, con `JAVA_HOME` configurado
 - Docker, en ejecución
 - Chrome o Firefox. Safari puede rechazar la cookie de sesión en `http://localhost`, porque es `Secure`.
