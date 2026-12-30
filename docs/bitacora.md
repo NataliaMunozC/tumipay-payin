@@ -354,3 +354,14 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** 13 de los 14 tests iniciales fallaron antes de implementar. Todas las suites en verde. Cinco
   errores introducidos a propósito en copias fueron detectados. Natalia comprobó en la terminal del BFF que
   las líneas no tienen el token ni datos del pagador.
+
+### T27 de la feature 1 — Registro de errores del navegador (2026-12-29)
+
+- **Generó:** `AppErrorHandler`, que registra cada error inesperado como JSON con nombre, código, `trace_id` y
+  plantilla de la ruta, y sus tests.
+- **Se corrigió:** dos tests fallaban porque `TestBed` vuelve a lanzar cada error y se registraba dos veces;
+  ahora usan una aplicación creada con la configuración real.
+- **Se validó:** los 12 tests fallaron antes de implementar. `typecheck`, `lint`, build y los 382 tests del
+  frontend en verde. Cinco errores introducidos a propósito en una copia fueron detectados. Natalia lo probó
+  en la consola de la página de pago.
+- **Decisión de Natalia:** en la feature 4, un endpoint del BFF recibirá estos errores y los Web Vitals.

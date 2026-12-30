@@ -111,7 +111,7 @@ After feature 2 and before the console:
 
 - [x] **T25** — State announcements and outdated-data warning
 - [x] **T26** — Token privacy and trace id in BFF logs
-- [ ] **T27** — Global error handler
+- [x] **T27** — Global error handler
 - [ ] **T29** — Playwright setup and run instructions
 
 ## Requirements coverage
@@ -1503,7 +1503,7 @@ in the terminal of the BFF that the lines have the route and the trace id, witho
 
 ### T27 — Global error handler
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 6.5, 10.6, 10.7 (browser half); design "HTTP interceptor and error handler"
 - **Depends on:** T12
 
@@ -1529,7 +1529,18 @@ private.
 
 **Decision log:**
 
-**Outcome:**
+- `code` also accepts the number of an Angular error: without its message, it is what identifies it.
+- `name` is read only from an `Error`. Anything can be thrown, and the `name` of another object could be the
+  one of a person.
+- The route is `UNKNOWN` before any route is open, as in the BFF logs. `main.ts` uses the same function if the
+  application cannot start.
+- The listeners are tested in an application created with the real configuration, because `TestBed` throws each
+  error again after the handler.
+
+**Outcome:** Done on 2026-12-29. The 12 tests failed before the change. The frontend `typecheck`, `lint`, build
+and 382 tests pass; the BFF and script tests were not repeated, because their code did not change. Five faults
+introduced in a copy were detected. The user threw an error and rejected a promise on the payment page, and
+the console showed only the four fields.
 
 ### T29 — Playwright setup and run instructions
 
@@ -1573,22 +1584,25 @@ from the README.
 
 - **Feature 1 is not finished** until `/verify-implementation` passes. It runs after T29, because it
   requires every task to be `Done`.
-- **Deferred tasks:** T27 and T29 (T25 and T26 are done) close after feature 2 and before the console (feature 3)
+- **Deferred tasks:** T29 (T25, T26 and T27 are done) closes after feature 2 and before the console (feature 3)
   starts. Deadline: Tuesday 2026-12-29, at night.
 - **Criteria still open because of that order:**
 
   | Criterion | Pending part | Closed by |
   |---|---|---|
-  | 6.5 | The link token stays out of browser error records; T26 covers the BFF logs | T27 |
   | 9.13 | The script against the full application, in a browser | T29, then `/verify-implementation` |
-  | 10.6 | Recording of unhandled browser errors | T27 |
-  | 10.7 | No personal data in browser error records; T26 covers the BFF logs | T27 |
   | 11.1 | Keyboard use and visible focus in a real browser | T29, then `/verify-implementation` |
   | 11.2 | axe on real pages, contrast included | T29, then `/verify-implementation` |
   | 11.6 | The layout at 320 px in a real browser | T29, then `/verify-implementation` |
 
 - **`ON_HOLD` reason:** `docs/diagramas.md` shows a reason, but `PaymentView` has no field for it.
   Feature 2 adds it to the contract.
+- **For feature 4, telemetry (requested by the user on 2026-12-29):** an endpoint in the BFF that receives the
+  browser errors and the Web Vitals, with fixed, validated fields of limited size, and logs them with the
+  trace id. `AppErrorHandler` will use it in addition to the console. Its spec must decide:
+  - how to limit its use, because the payment page has no session and the endpoint would be public;
+  - that the route is one of the known patterns, never free text;
+  - that a failure to send is not reported again, to avoid a loop.
 - **Wallet checksum:** 4.8 is implemented as `0x` followed by 40 hexadecimal characters. The EIP-55
   checksum is not verified.
 - **Text limits:** the spec sets no maximum length for the name, description, email or document number.
