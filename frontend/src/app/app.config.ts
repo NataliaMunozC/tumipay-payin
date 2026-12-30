@@ -5,6 +5,7 @@ import { routes } from './app.routes';
 import { AppErrorHandler } from './core/app-error-handler';
 import { errorInterceptor } from './core/error.interceptor';
 import { traceInterceptor } from './core/trace.interceptor';
+import { provideWebVitals } from './core/web-vitals';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -12,6 +13,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     { provide: ErrorHandler, useClass: AppErrorHandler },
     provideRouter(routes),
+    provideWebVitals(),
     // In this order: the error interceptor reads the traceparent that the first one adds.
     provideHttpClient(withInterceptors([traceInterceptor, errorInterceptor]))
   ]

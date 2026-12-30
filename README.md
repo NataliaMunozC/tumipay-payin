@@ -126,6 +126,28 @@ El BFF escribe en la consola un objeto JSON por línea. Con el perfil `dev`, el 
 texto. Cada petición lleva su `trace_id`, el mismo que devuelven los errores de la API. El BFF no escribe el
 token del enlace ni datos personales.
 
+## Seguridad en el navegador
+
+`npm run dev` sirve las páginas con una Content-Security-Policy que solo admite recursos propios, impide los scripts en
+línea y no deja incrustar la aplicación en otra página. También envía `X-Content-Type-Options: nosniff` y
+`Referrer-Policy: no-referrer`.
+
+En desarrollo se permiten estilos en línea, porque Angular los inserta. En producción no hacen falta, y el servidor web
+que publique la aplicación debe enviar:
+
+```
+Content-Security-Policy: default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+Strict-Transport-Security: max-age=31536000
+```
+
+## Web Vitals
+
+La aplicación mide LCP, INP y CLS, y los escribe en la consola del navegador como un objeto JSON por línea, con la
+ruta como patrón (`/pay/:token`) y sin el token. INP y CLS aparecen al ocultar o cerrar la pestaña: activa "Preserve
+log" para verlos.
+
 ## Suposiciones
 
 1. **Reorg:** si la orden sigue vigente y no se ha acreditado, vuelve a esperar el pago. Si ya venció o ya se
@@ -148,6 +170,7 @@ token del enlace ni datos personales.
 
 - [Diagramas](docs/diagramas.md)
 - [Sistema de diseño](docs/design-system.md)
+- [Observabilidad: SLI, SLO, trazas y alertas](docs/observabilidad.md)
 - [Decisiones de arquitectura](docs/adr/)
 - [Especificaciones](docs/specs/)
 - [Bitácora del trabajo con agentes](docs/bitacora.md)

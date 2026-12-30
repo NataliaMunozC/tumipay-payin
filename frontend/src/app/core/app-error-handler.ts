@@ -1,9 +1,7 @@
 import { ErrorHandler, inject, Injectable, Injector } from '@angular/core';
-import { ActivatedRouteSnapshot, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { ApiError } from './api-error';
-
-/** As in the BFF logs, for errors that happen before any route is open. */
-const UNKNOWN_ROUTE = 'UNKNOWN';
+import { routePattern, UNKNOWN_ROUTE } from './route-pattern';
 
 /**
  * Records the errors that nobody handled. In production this is the place to send them to a tool
@@ -42,15 +40,4 @@ function safeCode(error: unknown): string | number | null {
   return error instanceof Error && 'code' in error && typeof error.code === 'number'
     ? error.code
     : null;
-}
-
-/** For example `/pay/:token`, never the current URL. */
-function routePattern(root: ActivatedRouteSnapshot): string {
-  const paths: string[] = [];
-  for (let route = root.firstChild; route; route = route.firstChild) {
-    if (route.routeConfig?.path) {
-      paths.push(route.routeConfig.path);
-    }
-  }
-  return root.firstChild ? `/${paths.join('/')}` : UNKNOWN_ROUTE;
 }
