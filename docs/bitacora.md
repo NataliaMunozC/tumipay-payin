@@ -457,3 +457,10 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   reforzaron, y ahora detectan los fallos que antes pasaban.
 - **Se validó:** todas las suites, los e2e de la feature 1, 25 fallos introducidos en una copia y un recorrido en el
   navegador con el BFF apagado, con teclado y a 320 px. Natalia aprobó los textos.
+
+### Consola: loop e2e (2026-12-30)
+
+- **Generó:** el plan con 3 casos, `e2e/consola.spec.ts` y el reporte de `healer`.
+- **Se corrigió:** nada en la aplicación ni en los tests. Al empezar falló un test del BFF porque la terminal tenía
+  definido `SPRING_PROFILES_ACTIVE=dev`; sin esa variable, todo pasa.
+- **Se validó:** GREEN en la primera vuelta, con 12 de 12 tests en escritorio y a 320 px, incluidos los de la feature 1.
