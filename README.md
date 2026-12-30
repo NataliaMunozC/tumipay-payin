@@ -29,6 +29,24 @@ dependencias de Java. Cuando aparezca `Started PayinApplication`, abre <http://l
 
 Se detiene con Ctrl+C. PostgreSQL sigue corriendo; para detenerlo, usa `docker compose stop`.
 
+### Falta `JAVA_HOME`
+
+Si la terminal no encuentra Java 21, `npm run dev` se detiene con `JAVA_HOME is not set in this terminal`, y Maven,
+en los demás comandos, con `The JAVA_HOME environment variable is not defined correctly`. Compruébalo con
+`echo $env:JAVA_HOME` en PowerShell, o `echo $JAVA_HOME` en macOS y Linux: debe mostrar la carpeta de un JDK 21.
+
+- **Si acabas de instalar Java o de definir la variable:** cierra la terminal y el editor por completo, y ábrelos
+  de nuevo. Los programas abiertos no ven las variables nuevas.
+- **Para definirla solo en la terminal actual,** con la ruta de tu JDK:
+
+  ```powershell
+  $env:JAVA_HOME = 'C:\ruta\al\jdk-21'   # PowerShell
+  ```
+
+  ```bash
+  export JAVA_HOME=/ruta/al/jdk-21       # macOS y Linux
+  ```
+
 ## Recorrido
 
 1. Entra con el botón de la pantalla de inicio. La sesión es simulada y no pide contraseña.

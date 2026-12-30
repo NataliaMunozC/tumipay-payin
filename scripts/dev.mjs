@@ -2,9 +2,16 @@
 // It ends with Ctrl+C, or when one of the two stops, and leaves neither running.
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { javaProblem } from './check-java.mjs';
 
 const isWindows = process.platform === 'win32';
 const folder = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+
+const problem = javaProblem();
+if (problem) {
+  console.error(problem);
+  process.exit(1);
+}
 
 const database = spawnSync('docker', ['compose', 'up', '-d', '--wait'], {
   cwd: folder(''),
