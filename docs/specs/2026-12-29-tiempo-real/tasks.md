@@ -25,7 +25,7 @@ Status: `[ ]` pending, `[~]` in progress, `[x]` done, `[!]` blocked.
 - [x] **T3** — Persistence and expiration job
 - [x] **T4** — SSE channel
 - [x] **T5** — Simulator and script scenarios
-- [ ] **T6** — `PaymentStore` with reconnection
+- [x] **T6** — `PaymentStore` with reconnection
 - [ ] **T7** — States and notices on the payment page
 - [ ] **T8** — Countdown and QR code
 
@@ -234,7 +234,7 @@ every traced criterion is verified. It found one state missing in the tests of T
 
 ### T6 — `PaymentStore` with reconnection
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 6.1–6.12 (6.7–6.9: state), 6.15, 7.2 and 7.3 (store); design "Frontend"
 - **Depends on:** T1, T4
 
@@ -254,7 +254,19 @@ every traced criterion is verified. It found one state missing in the tests of T
 
 **Decision log:**
 
-**Outcome:**
+- The waiting time is reset by the first view of a channel, not by its opening: a channel that opens and
+  fails at once keeps waiting longer each time.
+- A message that cannot be read, or a view without a version, counts as a lost channel.
+- `refresh()` does nothing while polling, which already asks every 3 seconds. If its request fails, it is
+  repeated every 3 seconds until one succeeds or the channel sends a view; otherwise the warning would stay
+  on with a healthy channel.
+- `[8.1] slow responses never overlap` now waits 9.999 seconds instead of 10, because of the limit of 6.15.
+
+**Outcome:** Done on 2026-12-29. The tests did not compile before the channel existed. `typecheck`, `test`
+and `lint` pass (314 frontend and 15 script tests, 183 BFF unit tests and 129 integration tests). Six faults
+introduced in a copy were detected. The user checked it in the browser: the channel stayed open with its
+heartbeats; with the BFF stopped, the page kept the last state while it retried; and the polling stopped
+when the channel returned.
 
 ### T7 — States and notices on the payment page
 

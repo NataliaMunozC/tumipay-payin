@@ -159,7 +159,7 @@ flowchart TB
  
 ## 5. Componentes frontend
  
-Estado al cerrar el Checkpoint C de la feature 1. Las flechas van de quien usa a quien es usado.
+Estado al cerrar T6 de la feature 2. Las flechas van de quien usa a quien es usado.
  
 ```mermaid
 flowchart TB
@@ -171,7 +171,7 @@ flowchart TB
         form["<b>CreatePayinForm</b><br/>[Componente]<br/>Campos y validación"]
         crearStore["<b>CreatePayinStore</b><br/>[Servicio con Signals]<br/>Envío e Idempotency-Key"]
         pago["<b>PaymentPage</b><br/>[Página pública]<br/>/pay/:token"]
-        pagoStore["<b>PaymentStore</b><br/>[Servicio con Signals]<br/>Polling y descarte por versión"]
+        pagoStore["<b>PaymentStore</b><br/>[Servicio con Signals]<br/>Canal, polling de respaldo<br/>y descarte por versión"]
     end
  
     subgraph shared["shared: piezas reutilizables, sin acceso al BFF"]
@@ -188,9 +188,10 @@ flowchart TB
  
     subgraph datos["data-access: acceso a datos"]
         api["<b>Cliente de la API</b><br/>[Generado desde openapi.yaml]<br/>Tipos y servicios"]
+        canal["<b>PaymentChannel</b><br/>[Servicio global]<br/>EventSource, silencio y reintentos"]
     end
  
-    bff["<b>BFF</b><br/>[Spring Boot]<br/>API REST"]
+    bff["<b>BFF</b><br/>[Spring Boot]<br/>API REST y canal SSE"]
  
     rutas --> login
     rutas --> guard
@@ -211,6 +212,8 @@ flowchart TB
     catalogo --> api
     crearStore --> api
     pagoStore --> api
+    pagoStore --> canal
+    canal -->|"EventSource, sin interceptores"| bff
     api -->|HttpClient| interceptores
     interceptores -->|"/api, por el proxy de desarrollo"| bff
  
@@ -219,15 +222,15 @@ flowchart TB
     classDef apoyo fill:#e9e6f6,stroke:#3d0f72,color:#3d0f72
     classDef externo fill:#e5e7eb,stroke:#374151,color:#111827
     class login,crear,form,pago pagina
-    class crearStore,pagoStore,sesion,catalogo servicio
+    class crearStore,pagoStore,sesion,catalogo,canal servicio
     class rutas,guard,interceptores,ui,money,api apoyo
     class bff externo
 ```
  
 - **Datos en un solo sentido:** el cliente recibe la respuesta, el servicio la expone como signal de solo lectura y la página la muestra. Ninguna página llama al cliente de la API.
-- **Vida de los servicios:** `SessionService` es global. `PaymentStore`, `CreatePayinStore` y `CatalogService` se proveen en su componente y se destruyen con él; así se detiene el polling al salir.
+- **Vida de los servicios:** `SessionService` es global. `PaymentStore`, `CreatePayinStore` y `CatalogService` se proveen en su componente y se destruyen con él; así se cierran el canal y el polling al salir. `PaymentChannel` es global, pero no guarda estado: cada suscripción abre y cierra su propia conexión.
 - **Omitido para que se lea:** los mensajes de error de `core`, que usan las páginas y el formulario, y los tipos generados, que usan todas las capas.
-- **Pendiente:** el canal SSE (feature 2) y las pantallas de la consola (feature 3).
+- **Pendiente:** las pantallas de la consola (feature 3).
  
 ## Suposiciones
  

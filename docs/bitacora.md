@@ -310,3 +310,14 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Cuatro errores
   introducidos a propósito en una copia fueron detectados. Los 9 escenarios llegaron a su resultado contra un
   BFF real.
+
+### T6 — La página sigue el canal y se reconecta (2026-12-29)
+
+- **Generó:** `PaymentChannel`, con el límite de silencio y los reintentos; los cambios de `PaymentStore` para
+  consultar solo con el canal caído; la hora del servidor y `refresh()` para T8; un `EventSource` falso para
+  los tests, y el canal en `docs/diagramas.md`.
+- **Se corrigió:** los tests de la feature 1 que consultaban cada 3 segundos ahora lo hacen con el canal
+  caído, y `SETTLED` ya no detiene el seguimiento, como aprobó el spec.
+- **Se validó:** los tests fallaron antes de implementar; `typecheck`, `test` y `lint` en verde. Seis errores
+  introducidos a propósito en una copia fueron detectados. Natalia lo probó en el navegador: con el BFF
+  apagado la página conservó el estado, y al volver el canal se detuvieron las consultas.

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { fireEvent, render, screen, within } from '@testing-library/angular';
 import { expectNoAxeViolations } from '../../../testing/axe';
+import { FakeEventSource } from '../../../testing/fake-event-source';
 import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { errorInterceptor } from '../../core/error.interceptor';
@@ -52,6 +53,9 @@ const UNSUCCESSFUL: [PayinStatus, string, string][] = [
 ];
 
 describe('PaymentPage', () => {
+  beforeEach(() => FakeEventSource.install());
+  afterEach(() => vi.unstubAllGlobals());
+
   /** Opens the link through the real routes, as the payer does. */
   async function setup() {
     const copy = vi.fn((text: string) => text !== '');
