@@ -51,7 +51,23 @@ const CATALOG = {
 @Component({ template: '', changeDetection: ChangeDetectionStrategy.OnPush })
 class Stub {}
 
+const LOADING = 'Cargando…';
+const FAILED = 'No pudimos cargar los datos.';
+const OUTDATED = 'No pudimos actualizar. Los datos pueden estar desactualizados.';
+const NO_MORE = 'No hay más órdenes en esta página.';
+const FIRST_PAGE = 'Volver a la primera página';
+
+/** The date as the person reads it, in the time zone of the browser. */
+function local(iso: string): string {
+  const date = new Date(iso);
+  const two = (value: number) => String(value).padStart(2, '0');
+  const day = `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()}`;
+  return `${day} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
+}
+
 describe('PayinsPage', () => {
+  afterEach(() => vi.useRealTimers());
+
   async function setup(url = '/payins') {
     TestBed.configureTestingModule({
       providers: [
@@ -92,7 +108,11 @@ describe('PayinsPage', () => {
         );
         await stable();
       };
-      return { query, answer, reject, pending };
+      const fail = async () => {
+        pending.error(new ProgressEvent('error'));
+        await stable();
+      };
+      return { query, answer, fail, reject, pending };
     };
     const noRequest = () => backend.expectNone(({ url }) => url === '/api/payins');
     const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
@@ -103,6 +123,13 @@ describe('PayinsPage', () => {
     };
     const apply = async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+      await stable();
+    };
+    /** As with the keyboard: the control has the focus when it is activated. */
+    const press = async (role: 'button' | 'link', name: string) => {
+      const control = screen.getByRole(role, { name });
+      control.focus();
+      fireEvent.click(control);
       await stable();
     };
     const root: HTMLElement = harness.fixture.nativeElement;
@@ -116,6 +143,7 @@ describe('PayinsPage', () => {
       field,
       fill,
       apply,
+      press,
       root,
     };
   }
@@ -358,6 +386,9 @@ describe('PayinsPage', () => {
       expect(router.url).toBe('/payins?status=DETECTED');
       const first = request();
       expect(first.query).toEqual({ status: 'DETECTED' });
+      // For the merchant it is still loading, not an error.
+      expect(screen.getByRole('status').textContent).toContain(LOADING);
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
       await first.answer(page());
       // The page that failed is not in the history.
       TestBed.inject(Location).back();
@@ -377,6 +408,168 @@ describe('PayinsPage', () => {
     expect(region.classList).toContain('overflow-x-auto');
     expect(within(region).getByRole('table')).toBeTruthy();
     expect(within(region).queryByRole('list')).toBeNull();
+  });
+
+  it('[F3 8.1] [F3 8.3] [F3 8.7] announces the wait and the error, and retries without losing the focus', async () => {
+    const { catalog, request, press, root } = await setup();
+    await catalog();
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain(LOADING);
+    await expectNoAxeViolations(root);
+
+    await request().fail();
+    expect(status.textContent).toContain(FAILED);
+    expect(status.textContent).not.toContain(LOADING);
+    await expectNoAxeViolations(root);
+
+    await press('button', 'Reintentar');
+    expect(status.textContent).toContain(LOADING);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reintentar' }));
+    await request().answer(page());
+
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent).not.toContain(FAILED);
+    expect(status.textContent).not.toContain(LOADING);
+    expect(screen.getByText('order-1')).toBeTruthy();
+    // The button is gone, so the focus goes to the heading.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('[F3 8.4] [F3 8.6] an update that fails keeps the orders and their time, with a warning', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2031-05-05T05:05:05Z') });
+    const { catalog, request, press, root } = await setup();
+    await catalog();
+    await request().answer(page());
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain(`Actualizado: ${local('2026-12-30T18:00:00Z')}`);
+
+    await press('button', 'Actualizar');
+    await request().fail();
+
+    expect(screen.getByText('order-1')).toBeTruthy();
+    expect(status.textContent).toContain(OUTDATED);
+    expect(status.textContent).toContain(local('2026-12-30T18:00:00Z'));
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    await expectNoAxeViolations(root);
+
+    await press('button', 'Actualizar');
+    await request().answer(page({ server_time: '2026-12-30T18:09:07Z' }));
+    expect(status.textContent).not.toContain(OUTDATED);
+    expect(status.textContent).toContain(local('2026-12-30T18:09:07Z'));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Actualizar' }));
+  });
+
+  it('[F3 8.5] another page that fails does not leave the previous orders on the screen', async () => {
+    const { catalog, request, press } = await setup();
+    await catalog();
+    await request().answer(page({ next_after: LAST }));
+
+    await press('link', 'Siguiente');
+    await request().fail();
+
+    expect(screen.queryByText('order-1')).toBeNull();
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain(FAILED);
+    expect(status.textContent).not.toContain(OUTDATED);
+    expect(status.textContent).not.toContain('Actualizado');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+
+    await press('button', 'Reintentar');
+    const retried = request();
+    expect(retried.query).toEqual({ after: LAST });
+    await retried.answer(page({ items: [], previous_before: null }));
+    expect(status.textContent).toContain(NO_MORE);
+  });
+
+  it('[F3 8.7] the links of the pages keep the focus, or give it to the heading when they go', async () => {
+    const { catalog, request, press } = await setup();
+    await catalog();
+    await request().answer(page({ next_after: LAST }));
+
+    await press('link', 'Siguiente');
+    await request().answer(page({ next_after: ID, previous_before: ID }));
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Siguiente' }));
+
+    await press('link', 'Siguiente');
+    await request().answer(page({ previous_before: ID }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it.each([
+    ['/payins', 'Aún no tienes órdenes de cobro.'],
+    ['/payins?status=SETTLED', 'Ninguna orden coincide con los filtros.'],
+    ['/payins?q=abc', 'Ninguna orden coincide con los filtros.'],
+  ])('[F3 8.2] %s without results says "%s"', async (url, text) => {
+    const { catalog, request, root } = await setup(url);
+    await catalog();
+    await request().answer(page({ items: [] }));
+
+    expect(screen.getByRole('status').textContent).toContain(text);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('link', { name: FIRST_PAGE })).toBeNull();
+    await expectNoAxeViolations(root);
+  });
+
+  it('[F3 8.2] an empty page after the first one links to it, with the filters', async () => {
+    const { catalog, request, press, router, root } = await setup(
+      `/payins?status=DETECTED&after=${LAST}`,
+    );
+    await catalog();
+    await request().answer(page({ items: [] }));
+    expect(screen.getByRole('status').textContent).toContain(NO_MORE);
+    await expectNoAxeViolations(root);
+
+    await press('link', FIRST_PAGE);
+
+    expect(router.url).toBe('/payins?status=DETECTED');
+    expect(request().query).toEqual({ status: 'DETECTED' });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('[F3 8.2] does not say that there are no orders while other filters are pending', async () => {
+    const { catalog, request, press } = await setup('/payins?q=abc');
+    await catalog();
+    await request().answer(page({ items: [] }));
+
+    await press('button', 'Limpiar filtros');
+
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain(LOADING);
+    expect(status.textContent).not.toContain('Aún no tienes órdenes de cobro.');
+    request();
+  });
+
+  it('[F3 8.5] other filters that fail do not leave the previous orders on the screen', async () => {
+    const { catalog, request, fill, apply, press } = await setup();
+    await catalog();
+    await request().answer(page());
+
+    fill('Estado', 'SETTLED');
+    await apply();
+    await request().fail();
+
+    expect(screen.queryByText('order-1')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain(FAILED);
+    await press('button', 'Reintentar');
+    expect(request().query).toEqual({ status: 'SETTLED' });
+  });
+
+  it('[F3 8.1] waiting for the catalog is also loading', async () => {
+    const { catalog, request, noRequest } = await setup('/payins?asset=USDC');
+    noRequest();
+    expect(screen.getByRole('status').textContent).toContain(LOADING);
+
+    await catalog();
+    await request().answer(page());
+    expect(screen.getByRole('status').textContent).not.toContain(LOADING);
+  });
+
+  it('[F3 3.6] an invalid range is not loading, empty or a failure', async () => {
+    const { catalog } = await setup('/payins?from=2026-12-31&to=2026-12-30');
+    await catalog();
+
+    expect(screen.getByRole('status').textContent?.trim()).toBe('');
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
   });
 
   it('[F3 8.7] has no axe violations', async () => {

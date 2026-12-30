@@ -60,6 +60,15 @@ en los demás comandos, con `The JAVA_HOME environment variable is not defined c
 
 La página avanza sola hasta "Pago completado".
 
+### Consola del comercio
+
+| Pantalla | Qué muestra |
+|---|---|
+| Órdenes | Las órdenes, con filtros y búsqueda. Los filtros quedan en la URL |
+| Detalle | Una orden con su historial y sus transacciones, en tiempo real. Se abre desde su `payin_id` |
+| En revisión | Las órdenes que necesitan revisión, con su motivo |
+| Saldos | El saldo de cada activo |
+
 ### La orden se queda en "Preparando"
 
 Es lo esperado hasta que corras el simulador, y no depende de la vigencia. En un sistema real, otro servicio
@@ -132,7 +141,8 @@ token del enlace ni datos personales.
 
 - Redes: Ethereum y Polygon. Stellar queda fuera.
 - La wallet de origen es opcional. Se guarda, pero no se compara con la que envía el pago.
-- La consola del comercio (listado, detalle, excepciones y saldos) está pendiente.
+- Solo el detalle de una orden se actualiza en tiempo real. El listado, las órdenes en revisión y los saldos se
+  actualizan con el botón "Actualizar" y muestran la hora del último dato.
 
 ## Documentación
 

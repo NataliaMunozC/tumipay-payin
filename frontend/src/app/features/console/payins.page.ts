@@ -1,14 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, EMPTY, map, merge, Observable, of, Subject, switchMap } from 'rxjs';
+import { catchError, EMPTY, map, merge, Observable, Subject, throwError } from 'rxjs';
 import { ApiError } from '../../core/api-error';
 import { CatalogService } from '../../core/catalog.service';
 import { PayinPage } from '../../data-access/api/models/payin-page';
 import { PayinsService } from '../../data-access/api/services/payins.service';
+import { keepFocus } from './keep-focus';
+import { loadable, LOADING } from './loadable';
 import { PayinFiltersForm } from './payin-filters';
 import {
+  hasFilters,
   hasInvalidRange,
+  isPositioned,
   isUnknownPosition,
   parsePayinQuery,
   PayinFilters,
@@ -16,12 +20,12 @@ import {
   toApiQuery,
   toUrlParams,
 } from './payin-query';
-import { PayinsTable } from './payins-table';
+import { PayinsResult } from './payins-result';
 
 /** The orders of the merchant. The URL is its state: the filters navigate, and the page reads it. */
 @Component({
   selector: 'app-payins-page',
-  imports: [PayinFiltersForm, PayinsTable],
+  imports: [PayinFiltersForm, PayinsResult],
   providers: [CatalogService],
   template: `
     <div class="mx-auto grid max-w-7xl grid-cols-1 gap-6 p-6">
@@ -34,9 +38,12 @@ import { PayinsTable } from './payins-table';
         [catalog]="catalog() ?? []"
         (applied)="apply($event)"
       />
-      @if (page(); as current) {
-        <app-payins-table [page]="current" />
-      }
+      <app-payins-result
+        [state]="state()"
+        [empty]="empty()"
+        [positioned]="positioned()"
+        (retry)="refresh$.next()"
+      />
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -59,22 +66,36 @@ export class PayinsPage {
     // The catalog can arrive without changing the query, which must not be sent again.
     equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
-  /** What to ask for, or `null` while it cannot be known or the range is invalid. */
-  private readonly request = computed(() => {
-    const query = this.query();
-    const { asset, network } = query.filters;
-    const unchecked = (asset || network) && this.catalogState().kind === 'loading';
-    return unchecked || hasInvalidRange(query.filters) ? null : query;
+  /** Whether the asset or the network of the URL still have to be checked. */
+  private readonly unchecked = computed(() => {
+    const { asset, network } = this.query().filters;
+    return (asset !== '' || network !== '') && this.catalogState().kind === 'loading';
   });
+  private readonly invalid = computed(() => hasInvalidRange(this.query().filters));
+  /** What to ask for, or `null` while it cannot be known or the range is invalid. */
+  private readonly request = computed(() =>
+    this.unchecked() || this.invalid() ? null : this.query(),
+  );
 
   protected readonly refresh$ = new Subject<void>();
-  protected readonly page = toSignal(
-    merge(toObservable(this.request), this.refresh$.pipe(map(() => this.request()))).pipe(
-      // A new query cancels the previous one, so a late response never replaces a newer one.
-      switchMap((query) => (query ? this.load(query) : of(null))),
-    ),
-    { initialValue: null },
+  private readonly result = loadable(
+    merge(toObservable(this.request), this.refresh$.pipe(map(() => this.request()))),
+    (query) => this.load(query),
   );
+  /** For the merchant, waiting for the catalog is waiting for the orders. */
+  protected readonly state = computed(() =>
+    this.unchecked() && !this.invalid() ? LOADING : this.result(),
+  );
+  protected readonly positioned = computed(() => isPositioned(this.query()));
+  protected readonly empty = computed(() =>
+    hasFilters(this.query().filters)
+      ? 'Ninguna orden coincide con los filtros.'
+      : 'Aún no tienes órdenes de cobro.',
+  );
+
+  constructor() {
+    keepFocus(this.state);
+  }
 
   protected apply(filters: PayinFilters): void {
     // Without `after` or `before`: other filters start at the first page.
@@ -89,8 +110,10 @@ export class PayinsPage {
       catchError((error: ApiError) => {
         if (isUnknownPosition(error)) {
           this.goToFirstPage(query.filters);
+          // Not an error for the merchant: it keeps loading until the first page arrives.
+          return EMPTY;
         }
-        return EMPTY;
+        return throwError(() => error);
       }),
     );
   }

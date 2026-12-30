@@ -86,6 +86,15 @@ export function hasInvalidRange({ from, to }: PayinFilters): boolean {
   return from !== '' && to !== '' && from > to;
 }
 
+export function hasFilters(filters: PayinFilters): boolean {
+  return Object.values(filters).some((value) => value !== '');
+}
+
+/** Whether it asks for a page by position, and not for the first one. */
+export function isPositioned({ after, before }: PayinQuery): boolean {
+  return after !== '' || before !== '';
+}
+
 /** Whether the BFF rejected the order that marks the page. */
 export function isUnknownPosition({ fieldErrors }: ApiError): boolean {
   return fieldErrors.some(({ field }) => field === 'after' || field === 'before');

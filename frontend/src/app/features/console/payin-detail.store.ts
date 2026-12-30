@@ -1,4 +1,4 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   catchError,
@@ -24,6 +24,7 @@ import { ApiError } from '../../core/api-error';
 import { PayinDetail } from '../../data-access/api/models/payin-detail';
 import { PayinsService } from '../../data-access/api/services/payins.service';
 import { PayinChannel, PayinChannelEvent } from '../../data-access/realtime/payin-channel';
+import { Loadable } from './loadable';
 
 const POLLING_MS = 3000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -45,15 +46,24 @@ export class PayinDetailStore {
   private readonly api = inject(PayinsService);
   private readonly channel = inject(PayinChannel);
   private readonly id$ = new Subject<string>();
+  private readonly retry$ = new Subject<void>();
   /** The merchant has no such order, so there is nothing to follow. */
   private readonly finished$ = new Subject<void>();
   private readonly currentDetail = signal<PayinDetail | null>(null);
   private readonly isNotFound = signal(false);
+  private readonly isLoading = signal(false);
+  private readonly hasFailed = signal(false);
 
   /** The latest version that the BFF reported, or `null` before the first response. */
   readonly detail = this.currentDetail.asReadonly();
   /** Whether the merchant has no order with that id. */
   readonly notFound = this.isNotFound.asReadonly();
+  /** Only the first request and its retries are `loading`: the updates are not shown. */
+  readonly state = computed<Loadable<PayinDetail>>(() => ({
+    data: this.currentDetail(),
+    loading: this.isLoading(),
+    failed: this.hasFailed(),
+  }));
 
   constructor() {
     this.id$
@@ -69,7 +79,15 @@ export class PayinDetailStore {
     // Versions belong to one order: those of another cannot be compared.
     this.currentDetail.set(null);
     this.isNotFound.set(false);
+    this.isLoading.set(true);
+    this.hasFailed.set(false);
     this.id$.next(id);
+  }
+
+  /** Asks now for an order that could not be loaded, without waiting for the next poll. */
+  retry(): void {
+    this.isLoading.set(true);
+    this.retry$.next();
   }
 
   private follow(id: string): Observable<unknown> {
@@ -89,7 +107,12 @@ export class PayinDetailStore {
         if (down) {
           return this.poll(id);
         }
-        return this.shows(version) ? EMPTY : this.pollUntil(id, version);
+        if (this.shows(version)) {
+          // The channel has just confirmed that the detail is current.
+          this.hasFailed.set(false);
+          return EMPTY;
+        }
+        return this.pollUntil(id, version);
       }),
     );
   }
@@ -100,11 +123,14 @@ export class PayinDetailStore {
   }
 
   private poll(id: string): Observable<PollResult> {
-    return interval(POLLING_MS).pipe(
+    return this.retry$.pipe(
       startWith(null),
+      switchMap(() => interval(POLLING_MS).pipe(startWith(null))),
       // Skips a poll while the previous request is pending, so responses never overlap.
       exhaustMap(() => this.request(id)),
       tap((result) => {
+        this.isLoading.set(false);
+        this.hasFailed.set('failure' in result);
         if ('detail' in result) {
           this.show(result.detail);
         } else {
@@ -138,6 +164,7 @@ export class PayinDetailStore {
     if (failure instanceof ApiError && failure.code === 'PAYIN_NOT_FOUND') {
       this.currentDetail.set(null);
       this.isNotFound.set(true);
+      this.hasFailed.set(false);
       this.finished$.next();
     }
   }

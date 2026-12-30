@@ -39,7 +39,23 @@ const page = (changes: Partial<PayinPage> = {}): PayinPage => ({
 @Component({ template: '', changeDetection: ChangeDetectionStrategy.OnPush })
 class Stub {}
 
+const LOADING = 'Cargando…';
+const FAILED = 'No pudimos cargar los datos.';
+const OUTDATED = 'No pudimos actualizar. Los datos pueden estar desactualizados.';
+const NO_MORE = 'No hay más órdenes en esta página.';
+const FIRST_PAGE = 'Volver a la primera página';
+
+/** The date as the person reads it, in the time zone of the browser. */
+function local(iso: string): string {
+  const date = new Date(iso);
+  const two = (value: number) => String(value).padStart(2, '0');
+  const day = `${two(date.getDate())}/${two(date.getMonth() + 1)}/${date.getFullYear()}`;
+  return `${day} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
+}
+
 describe('ExceptionsPage', () => {
+  afterEach(() => vi.useRealTimers());
+
   async function setup(url = '/exceptions') {
     TestBed.configureTestingModule({
       providers: [
@@ -65,10 +81,21 @@ describe('ExceptionsPage', () => {
         pending.flush(body);
         await stable();
       };
-      return { query, answer, pending };
+      const fail = async () => {
+        pending.error(new ProgressEvent('error'));
+        await stable();
+      };
+      return { query, answer, fail, pending };
+    };
+    /** As with the keyboard: the control has the focus when it is activated. */
+    const press = async (role: 'button' | 'link', name: string) => {
+      const control = screen.getByRole(role, { name });
+      control.focus();
+      fireEvent.click(control);
+      await stable();
     };
     const root: HTMLElement = harness.fixture.nativeElement;
-    return { harness, router, stable, request, root };
+    return { harness, router, stable, request, press, root };
   }
 
   it('[F3 5.1] shows each order with its reason and the link to its detail', async () => {
@@ -170,12 +197,118 @@ describe('ExceptionsPage', () => {
 
       const first = request();
       expect(first.query).toEqual({ status: 'ON_HOLD' });
+      // For the merchant it is still loading, not an error.
+      expect(screen.getByRole('status').textContent).toContain(LOADING);
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
       await first.answer(page());
       // The page that failed is not in the history.
       TestBed.inject(Location).back();
       await vi.waitFor(() => expect(router.url).toBe('/other'));
     },
   );
+
+  it('[F3 8.1] [F3 8.3] [F3 8.7] announces the wait and the error, and retries without losing the focus', async () => {
+    const { request, press, root } = await setup();
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain(LOADING);
+    await expectNoAxeViolations(root);
+
+    await request().fail();
+    expect(status.textContent).toContain(FAILED);
+    expect(status.textContent).not.toContain(LOADING);
+    await expectNoAxeViolations(root);
+
+    await press('button', 'Reintentar');
+    expect(status.textContent).toContain(LOADING);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reintentar' }));
+    await request().answer(page());
+
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent).not.toContain(FAILED);
+    expect(status.textContent).not.toContain(LOADING);
+    expect(screen.getByText('order-1')).toBeTruthy();
+    // The button is gone, so the focus goes to the heading.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('[F3 8.4] [F3 8.6] an update that fails keeps the orders and their time, with a warning', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2031-05-05T05:05:05Z') });
+    const { request, press, root } = await setup();
+    await request().answer(page());
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain(`Actualizado: ${local('2026-12-30T18:00:00Z')}`);
+
+    await press('button', 'Actualizar');
+    await request().fail();
+
+    expect(screen.getByText('order-1')).toBeTruthy();
+    expect(status.textContent).toContain(OUTDATED);
+    expect(status.textContent).toContain(local('2026-12-30T18:00:00Z'));
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    await expectNoAxeViolations(root);
+
+    await press('button', 'Actualizar');
+    await request().answer(page({ server_time: '2026-12-30T18:09:07Z' }));
+    expect(status.textContent).not.toContain(OUTDATED);
+    expect(status.textContent).toContain(local('2026-12-30T18:09:07Z'));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Actualizar' }));
+  });
+
+  it('[F3 8.5] another page that fails does not leave the previous orders on the screen', async () => {
+    const { request, press } = await setup();
+    await request().answer(page({ next_after: id(1) }));
+
+    await press('link', 'Siguiente');
+    await request().fail();
+
+    expect(screen.queryByText('order-1')).toBeNull();
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain(FAILED);
+    expect(status.textContent).not.toContain(OUTDATED);
+    expect(status.textContent).not.toContain('Actualizado');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+
+    await press('button', 'Reintentar');
+    const retried = request();
+    expect(retried.query).toEqual({ status: 'ON_HOLD', after: id(1) });
+    await retried.answer(page({ items: [], previous_before: null }));
+    expect(status.textContent).toContain(NO_MORE);
+  });
+
+  it('[F3 8.7] the links of the pages keep the focus, or give it to the heading when they go', async () => {
+    const { request, press } = await setup();
+    await request().answer(page({ next_after: id(1) }));
+
+    await press('link', 'Siguiente');
+    await request().answer(page({ next_after: id(2), previous_before: id(2) }));
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Siguiente' }));
+
+    await press('link', 'Siguiente');
+    await request().answer(page({ previous_before: id(2) }));
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('[F3 8.2] says that there are no orders under review', async () => {
+    const { request, root } = await setup('/exceptions?q=ignored');
+    await request().answer(page({ items: [] }));
+
+    expect(screen.getByRole('status').textContent).toContain('No hay órdenes en revisión.');
+    expect(screen.queryByRole('table')).toBeNull();
+    await expectNoAxeViolations(root);
+  });
+
+  it('[F3 8.2] an empty page after the first one links to it', async () => {
+    const { request, press, router, root } = await setup(`/exceptions?after=${id(9)}`);
+    await request().answer(page({ items: [] }));
+    expect(screen.getByRole('status').textContent).toContain(NO_MORE);
+    await expectNoAxeViolations(root);
+
+    await press('link', FIRST_PAGE);
+
+    expect(router.url).toBe('/exceptions');
+    expect(request().query).toEqual({ status: 'ON_HOLD' });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
 
   it('[F3 8.7] has no axe violations', async () => {
     const { request, root } = await setup();

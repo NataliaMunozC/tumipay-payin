@@ -40,7 +40,7 @@ traces to the requirements and records the decisions made while implementing it.
 - [x] **T3** — Order detail, without real time
 - [x] **T4** — Exceptions tray and balances screen
 - [x] **T5** — Real time of the detail
-- [ ] **T6** — States of the views and accessibility
+- [x] **T6** — States of the views and accessibility
 
 ## Requirements coverage
 
@@ -440,7 +440,7 @@ be outdated is left to T6.
 
 ### T6 — States of the views and accessibility
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 8.1–8.8; design "Frontend" (`loadable.ts`), "Error handling"
 - **Depends on:** T2, T3, T4, T5
 
@@ -482,7 +482,24 @@ everything with the keyboard.
 
 **Decision log:**
 
-**Outcome:**
+- Three pieces are not in the design: `load-status.ts` (the messages and the retry), `payins-result.ts` (the result
+  shared by the list and the tray) and `keep-focus.ts`.
+- When the control with the focus disappears, the focus goes to the heading.
+- While other filters or another page are pending, the previous orders stay with "Cargando…". They go if it fails.
+- The BFF keeps the sessions in memory, so restarting it leads to the login. The recovery was checked in the browser
+  by cutting only its requests.
+- If the catalog fails, the asset and network filters have no options and no warning. The requirements do not ask
+  for it.
+
+**Outcome:** Done on 2026-12-30, verified by `task-verifier` (PASS), with the texts approved by the user. Every
+console view says whether its data are loading, empty, failed or outdated. A failed update keeps the data with a
+warning; other filters or another page that fail remove the previous orders. The list, the tray and the balances show
+the server time of the last success. The warning of the detail goes away when a request succeeds or the channel
+confirms the version shown. 519 frontend tests, 21 of the scripts, and 198 unit and 202 integration tests of the BFF
+pass, and the e2e suite passes 6/6; no assertion of T2 or T4 changed. Of 25 faults injected in a copy, 22 were
+detected; the other three showed two gaps in the tests, not in the application, and are detected now. In the browser,
+with the BFF stopped, the views kept their data with the warning; there were no axe violations, and at 320 px the page
+did not scroll sideways and the table scrolled with the arrow keys. Each screen has its own lazy chunk.
 
 ---
 

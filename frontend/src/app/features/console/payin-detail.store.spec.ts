@@ -237,6 +237,75 @@ describe('PayinDetailStore', () => {
     expectNothingLeft();
   });
 
+  it('[F3 8.1] [F3 8.3] is loading, then failed, and the retry asks at once', () => {
+    store.watch(ID);
+    expect(store.state()).toEqual({ data: null, loading: true, failed: false });
+    failRequest();
+    expect(store.state()).toEqual({ data: null, loading: false, failed: true });
+
+    wait(1000);
+    store.retry();
+    expect(store.state()).toEqual({ data: null, loading: true, failed: true });
+    failRequest();
+    // The retry restarts the wait, so there is only one series of requests.
+    wait(2999);
+    backend.expectNone(URL);
+    wait(1);
+    respond(detail(2));
+
+    expect(store.state()).toEqual({ data: detail(2), loading: false, failed: false });
+  });
+
+  it('[F3 8.4] is outdated while its requests fail, until the next success', () => {
+    open(2);
+    FakeEventSource.latest.fail();
+    expect(store.state().failed).toBe(false);
+
+    failRequest();
+    expect(store.state()).toEqual({ data: detail(2), loading: false, failed: true });
+    wait(3000);
+    // The same version also confirms that the data are current.
+    backend.match(URL).forEach((request) => request.flush(detail(2)));
+
+    expect(store.state().failed).toBe(false);
+  });
+
+  it('[F3 8.4] a channel that returns with the version shown removes the warning, without a request', () => {
+    open(2);
+    FakeEventSource.latest.fail();
+    failRequest();
+    expect(store.state().failed).toBe(true);
+    wait(1000);
+
+    announce(2);
+
+    expect(store.state().failed).toBe(false);
+    wait(10_000);
+    backend.expectNone(URL);
+  });
+
+  it('[F3 8.4] a channel that returns with a newer version keeps the warning until it is shown', () => {
+    open(2);
+    FakeEventSource.latest.fail();
+    failRequest();
+    wait(1000);
+
+    announce(3);
+    expect(store.state().failed).toBe(true);
+    respond(detail(3));
+
+    expect(store.state().failed).toBe(false);
+  });
+
+  it('[F3 4.7] an order that does not exist is neither loading nor failed', () => {
+    store.watch(ID);
+    failRequest();
+    wait(3000);
+    notFound();
+
+    expect(store.state()).toEqual({ data: null, loading: false, failed: false });
+  });
+
   it('[F3 6.6] leaving the page closes the channel', () => {
     open(2);
 

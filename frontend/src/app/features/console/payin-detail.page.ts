@@ -7,12 +7,14 @@ import { AmountDisplay } from '../../shared/ui/amount-display';
 import { ConfirmationProgress } from '../../shared/ui/confirmation-progress';
 import { StatusBadge } from '../../shared/ui/status-badge';
 import { HOLD_REASON_LABELS } from '../../shared/ui/status-presentation';
+import { keepFocus } from './keep-focus';
+import { LoadStatus } from './load-status';
 import { PayinDetailStore } from './payin-detail.store';
 
 /** Everything about one order, without any data of its payer. */
 @Component({
   selector: 'app-payin-detail-page',
-  imports: [AddressDisplay, AmountDisplay, ConfirmationProgress, DatePipe, StatusBadge],
+  imports: [AddressDisplay, AmountDisplay, ConfirmationProgress, DatePipe, LoadStatus, StatusBadge],
   providers: [PayinDetailStore],
   template: `
     <div class="mx-auto grid max-w-3xl grid-cols-1 gap-6 p-6">
@@ -24,6 +26,7 @@ import { PayinDetailStore } from './payin-detail.store';
         }
       </div>
 
+      <app-load-status [state]="store.state()" (retry)="store.retry()" />
       @if (store.notFound()) {
         <p>No encontramos esta orden.</p>
       }
@@ -213,6 +216,7 @@ export class PayinDetailPage {
   });
 
   constructor() {
+    keepFocus(this.store.state);
     // The router reuses the page when only the id changes.
     inject(ActivatedRoute)
       .paramMap.pipe(takeUntilDestroyed())

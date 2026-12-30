@@ -448,3 +448,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   avisos llegaran a otras órdenes, y otro se colgaba en vez de fallar.
 - **Se validó:** todas las suites, los e2e de la feature 1, fallos introducidos en una copia y un recorrido en el
   navegador que incluyó apagar y encender el BFF.
+
+### Consola, T6: estados de las vistas y accesibilidad (2026-12-30)
+
+- **Generó:** los estados de carga, vacío, error y datos desactualizados en las cuatro vistas, la hora del último dato
+  y el manejo del foco cuando desaparece el control que lo tenía. El README ya describe la consola.
+- **Se corrigió:** `task-verifier` dio PASS, pero encontró dos huecos en los tests, sin errores en la aplicación. Se
+  reforzaron, y ahora detectan los fallos que antes pasaban.
+- **Se validó:** todas las suites, los e2e de la feature 1, 25 fallos introducidos en una copia y un recorrido en el
+  navegador con el BFF apagado, con teclado y a 320 px. Natalia aprobó los textos.

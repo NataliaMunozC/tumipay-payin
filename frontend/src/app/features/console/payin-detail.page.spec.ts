@@ -67,6 +67,10 @@ const detail = (changes: Partial<PayinDetail> = {}): PayinDetail => ({
   ...changes,
 });
 
+const LOADING = 'Cargando…';
+const FAILED = 'No pudimos cargar los datos.';
+const OUTDATED = 'No pudimos actualizar. Los datos pueden estar desactualizados.';
+
 /** The date as the person reads it, in the time zone of the browser. */
 function local(iso: string, withSeconds = false): string {
   const date = new Date(iso);
@@ -311,6 +315,61 @@ describe('PayinDetailPage', () => {
     expect(region?.textContent?.trim()).toBe('Confirmado, por acreditar');
     expect(changed).toHaveBeenCalled();
     observer.disconnect();
+  });
+
+  it('[F3 8.1] [F3 8.3] [F3 8.7] announces the wait and the error, and retries without losing the focus', async () => {
+    const { request, stable, root } = await setup();
+    const status = screen.getByRole('status');
+    expect(status.textContent).toContain(LOADING);
+    await expectNoAxeViolations(root);
+
+    request().error(new ProgressEvent('error'));
+    await stable();
+    expect(status.textContent).toContain(FAILED);
+    await expectNoAxeViolations(root);
+
+    const retry = screen.getByRole('button', { name: 'Reintentar' });
+    retry.focus();
+    fireEvent.click(retry);
+    await stable();
+    expect(status.textContent).toContain(LOADING);
+    expect(document.activeElement).toBe(retry);
+    request().flush(detail());
+    await stable();
+
+    expect(screen.getByText('order-1')).toBeTruthy();
+    expect(status.textContent?.trim()).toBe('');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+
+  it('[F3 8.4] warns while its requests fail, and keeps the data', async () => {
+    const { request, stable, root } = await setupWith(detail());
+    const status = screen.getByRole('status');
+    FakeEventSource.latest.send('change', { version: 8 });
+    request().error(new ProgressEvent('error'));
+    await stable();
+
+    expect(status.textContent).toContain(OUTDATED);
+    expect(screen.getByText('order-1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+    await expectNoAxeViolations(root);
+
+    // A late message does not confirm the newest version, so the warning stays.
+    FakeEventSource.latest.send('change', { version: 7 });
+    await stable();
+    expect(status.textContent).toContain(OUTDATED);
+  });
+
+  it('[F3 8.3] an order that was not found offers no retry', async () => {
+    const { request, stable } = await setup();
+    request().flush(
+      { code: 'PAYIN_NOT_FOUND', trace_id: 'bff-trace' },
+      { status: 404, statusText: 'Not Found' },
+    );
+    await stable();
+
+    expect(screen.getByRole('status').textContent?.trim()).toBe('');
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
   });
 
   it('[F3 8.7] has no axe violations', async () => {
