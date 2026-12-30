@@ -382,3 +382,12 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
 - **Se validó:** se siguió el README en una copia limpia y un test temporal pasó en un navegador real, con axe.
   Todas las suites en verde. Al detener el BFF, el lanzador cerró también el frontend. Natalia comprobó el
   cierre con Ctrl+C.
+
+### Loop e2e de la feature 1 (2026-12-29)
+
+- **Generó:** el plan de 3 casos, sus tests de Playwright (`generate-tests`) y el reporte (`healer`).
+- **Se corrigió:** los archivos de los agentes, que esperaban otro puerto y otra estructura. La aplicación no
+  necesitó cambios.
+- **Se validó:** los 3 casos pasan en escritorio y a 320 px. `healer` comprobó con copias alteradas que los tests
+  detectan una recarga de la página, una clave de idempotencia distinta y un contraste insuficiente.
+- **Desviación:** el MCP de Playwright no estaba disponible; los agentes usaron la librería de Playwright.

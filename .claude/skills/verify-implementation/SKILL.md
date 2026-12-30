@@ -75,10 +75,10 @@ produces noise, not signal. Before anything else:
 
    Red on either one stops the loop: fix that first, at the unit level, where
    the feedback is cheaper. Never start the browser loop over a red suite.
-3. **App boots.** `npm run dev` must serve the app on `http://localhost:3000`.
+3. **App boots.** `npm run dev` must serve the app on `http://localhost:4200`.
    The Playwright config starts it automatically (`reuseExistingServer`), so you
-   don't need to launch it by hand — but if the app can't boot (missing
-   `.env.local`, missing key for the AI route), say so now: that is a blocked
+   don't need to launch it by hand — but if the app can't boot (Docker not
+   running, port 4200 or 8080 taken), say so now: that is a blocked
    loop, not a failing test.
 
 If a task is marked Done but you doubt it, that is what the **`task-verifier`**

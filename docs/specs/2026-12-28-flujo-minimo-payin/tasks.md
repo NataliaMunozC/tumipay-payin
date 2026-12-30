@@ -1599,20 +1599,13 @@ not tried on macOS or Linux.
 
 ## Open items
 
-- **Feature 1 is not finished** until `/verify-implementation` passes. It runs after T29, because it
-  requires every task to be `Done`.
-- **Deferred tasks:** none; T25, T26, T27 and T29 are done.
-- **Criteria still open because of that order:**
-
-  | Criterion | Pending part | Closed by |
-  |---|---|---|
-  | 9.13 | The script against the full application, in a browser | T29, then `/verify-implementation` |
-  | 11.1 | Keyboard use and visible focus in a real browser | T29, then `/verify-implementation` |
-  | 11.2 | axe on real pages, contrast included | T29, then `/verify-implementation` |
-  | 11.6 | The layout at 320 px in a real browser | T29, then `/verify-implementation` |
-
-- **`ON_HOLD` reason:** `docs/diagramas.md` shows a reason, but `PaymentView` has no field for it.
-  Feature 2 adds it to the contract.
+- **Feature 1 is finished (2026-12-29).** `/verify-implementation` ended GREEN in its first turn: the 3 planned
+  cases pass on desktop and at 320 px. It closes the browser part of 9.13, 11.1, 11.2 and 11.6. See
+  `e2e-tests-plan.md` and `e2e-tests-report.md`.
+- **Deviation:** the Playwright MCP was not available, so the agents explored the pages with the Playwright
+  library. `.mcp.json` and `.claude/settings.json`, which `CLAUDE.md` mentions, still do not exist.
+- **Optional improvement, not a defect:** in `AddressDisplay` the visible label is not associated with its
+  value in the HTML.
 - **For feature 4, telemetry (requested by the user on 2026-12-29):** an endpoint in the BFF that receives the
   browser errors and the Web Vitals, with fixed, validated fields of limited size, and logs them with the
   trace id. `AppErrorHandler` will use it in addition to the console. Its spec must decide:
@@ -1624,9 +1617,3 @@ not tried on macOS or Linux.
 - **Text limits:** the spec sets no maximum length for the name, description, email or document number.
 - **ADRs:** required by the test but not part of this spec. The frontend component diagram, also
   outside this spec, was drawn in `docs/diagramas.md` when Checkpoint C closed (2026-12-29).
-- **Before `/verify-implementation`:** the agent files that expect port 3000 and `app/**/page.tsx`
-  (`.claude/agents/generate-tests.md`, `.claude/skills/plan-test-cases`,
-  `.claude/skills/verify-implementation`) must be adapted to Angular on port 4200, and `.mcp.json`
-  and `.claude/settings.json` created.
-- **Polling request timeout:** left to feature 2.
-- **Wording to review:** the user reviews the connection warnings (T25) when that task closes.
