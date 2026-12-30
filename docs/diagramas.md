@@ -141,11 +141,11 @@ flowchart TB
     subgraph sistema["Pay-in en stablecoins"]
         web["<b>Aplicación web</b><br/>[Angular, TypeScript]<br/>Página de pago y consola"]
         subgraph proceso["Proceso Spring Boot"]
-            bff["<b>BFF</b><br/>[Java, Spring Boot]<br/>API REST, sesión, idempotencia"]
+            bff["<b>BFF</b><br/>[Java, Spring Boot]<br/>API REST, sesión, idempotencia,<br/>transiciones y ledger"]
             sse["<b>Canal de tiempo real</b><br/>[Server-Sent Events]<br/>Eventos con versión del estado"]
-            sim["<b>Simulador</b><br/>[Java]<br/>Pay-in, ledger y red blockchain"]
+            sim["<b>Simulador</b><br/>[Java, solo en desarrollo]<br/>Eventos de Pay-in y de la red"]
         end
-        db[("<b>Almacenamiento</b><br/>[PostgreSQL]<br/>Órdenes, historial, claves")]
+        db[("<b>Almacenamiento</b><br/>[PostgreSQL]<br/>Órdenes, historial, claves<br/>y movimientos del ledger")]
     end
  
     comercio -->|HTTPS| web
@@ -153,8 +153,7 @@ flowchart TB
     web -->|"REST/JSON, cookie HttpOnly en la consola"| bff
     sse -->|Eventos de estado| web
     web -.->|Polling de respaldo| bff
-    bff -->|Puerto de Pay-in| sim
-    sim -->|Cambios de estado| bff
+    sim -->|"Eventos: dirección, pago, confirmaciones, reorg"| bff
     bff -->|Publica eventos| sse
     bff -->|JDBC| db
  
@@ -168,7 +167,10 @@ flowchart TB
  
 ## 5. Componentes frontend
  
-Estado al cerrar T8 de la feature 2. Las flechas van de quien usa a quien es usado.
+Las flechas van de quien usa a quien es usado. Son dos diagramas para que se lean: el primero tiene la creación y el
+pago; el segundo, las demás pantallas de la consola.
+ 
+### Creación y página de pago
  
 ```mermaid
 flowchart TB
@@ -176,6 +178,7 @@ flowchart TB
  
     subgraph features["features: presentación y estado de cada pantalla"]
         login["<b>LoginPage</b><br/>[Página]<br/>/login"]
+        layout["<b>ConsoleLayout</b><br/>[Componente]<br/>Navegación y cierre de sesión"]
         crear["<b>CreatePayinPage</b><br/>[Página]<br/>/payins/new"]
         form["<b>CreatePayinForm</b><br/>[Componente]<br/>Campos y validación"]
         crearStore["<b>CreatePayinStore</b><br/>[Servicio con Signals]<br/>Envío e Idempotency-Key"]
@@ -193,6 +196,7 @@ flowchart TB
         sesion["<b>SessionService</b><br/>[Servicio global]<br/>Comercio con sesión"]
         catalogo["<b>CatalogService</b><br/>[Servicio]<br/>Activos, redes y decimales"]
         interceptores["<b>Interceptores HTTP</b><br/>[Funciones]<br/>traceparent y errores"]
+        observa["<b>AppErrorHandler y Web Vitals</b><br/>[Arrancan con la aplicación]<br/>Registran errores, LCP, INP y CLS"]
     end
  
     subgraph datos["data-access: acceso a datos"]
@@ -202,13 +206,15 @@ flowchart TB
  
     bff["<b>BFF</b><br/>[Spring Boot]<br/>API REST y canal SSE"]
  
+    observa -->|Patrón de la ruta| rutas
     rutas --> login
     rutas --> guard
-    guard -->|Con sesión| crear
+    guard -->|Con sesión| layout
+    layout --> crear
+    layout --> sesion
     rutas -->|Sin sesión| pago
     guard --> sesion
     login --> sesion
-    crear --> sesion
     crear --> form
     crear --> crearStore
     crear --> ui
@@ -230,16 +236,84 @@ flowchart TB
     classDef servicio fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff
     classDef apoyo fill:#e9e6f6,stroke:#3d0f72,color:#3d0f72
     classDef externo fill:#e5e7eb,stroke:#374151,color:#111827
-    class login,crear,form,pago pagina
+    class login,layout,crear,form,pago pagina
     class crearStore,pagoStore,sesion,catalogo,canal servicio
-    class rutas,guard,interceptores,ui,money,api apoyo
+    class rutas,guard,interceptores,observa,ui,money,api apoyo
     class bff externo
 ```
  
-- **Datos en un solo sentido:** el cliente recibe la respuesta, el servicio la expone como signal de solo lectura y la página la muestra. Ninguna página llama al cliente de la API.
-- **Vida de los servicios:** `SessionService` es global. `PaymentStore`, `CreatePayinStore` y `CatalogService` se proveen en su componente y se destruyen con él; así se cierran el canal y el polling al salir. `PaymentChannel` es global, pero no guarda estado: cada suscripción abre y cierra su propia conexión.
-- **Omitido para que se lea:** los mensajes de error de `core`, que usan las páginas y el formulario, y los tipos generados, que usan todas las capas.
-- **Pendiente:** las pantallas de la consola (feature 3).
+### Pantallas de la consola
+
+Todas se abren dentro de `ConsoleLayout` y exigen sesión.
+
+```mermaid
+flowchart TB
+    layout["<b>ConsoleLayout</b><br/>[Componente]<br/>Navegación y cierre de sesión"]
+
+    subgraph consola["features/console"]
+        lista["<b>PayinsPage</b><br/>[Página]<br/>/payins"]
+        revision["<b>ExceptionsPage</b><br/>[Página]<br/>/exceptions"]
+        saldos["<b>BalancesPage</b><br/>[Página]<br/>/balances"]
+        detalle["<b>PayinDetailPage</b><br/>[Página]<br/>/payins/:id"]
+        filtros["<b>PayinFiltersForm</b><br/>[Componente]<br/>Formulario de filtros"]
+        resultado["<b>PayinsResult y PayinsTable</b><br/>[Componentes]<br/>Tabla, páginas y listas vacías"]
+        consulta["<b>payin-query</b><br/>[Funciones]<br/>De la URL a la consulta"]
+        loadable["<b>loadable</b><br/>[Función]<br/>Cargando, datos, error<br/>y desactualizado"]
+        aviso["<b>LoadStatus</b><br/>[Componente]<br/>Mensajes y reintento"]
+        store["<b>PayinDetailStore</b><br/>[Servicio con Signals]<br/>Canal, polling de respaldo<br/>y descarte por versión"]
+    end
+
+    ui["<b>shared/ui</b><br/>[Componentes]"]
+
+    subgraph datos["data-access"]
+        api["<b>Cliente de la API</b><br/>[Generado desde openapi.yaml]"]
+        canal["<b>PayinChannel</b><br/>[Servicio global]<br/>Avisa la versión de una orden"]
+        comun["<b>event-channel</b><br/>[Función]<br/>EventSource, silencio y reintentos.<br/>También la usa PaymentChannel"]
+    end
+
+    bff["<b>BFF</b><br/>[Spring Boot]"]
+
+    layout --> lista
+    layout --> revision
+    layout --> saldos
+    layout --> detalle
+    lista --> filtros
+    lista --> consulta
+    lista --> resultado
+    lista --> loadable
+    revision --> consulta
+    revision --> resultado
+    revision --> loadable
+    saldos --> loadable
+    saldos --> aviso
+    resultado --> aviso
+    detalle --> aviso
+    detalle --> store
+    lista --> api
+    revision --> api
+    saldos --> api
+    saldos --> ui
+    resultado --> ui
+    detalle --> ui
+    store --> api
+    store --> canal
+    canal --> comun
+    comun -->|EventSource| bff
+    api -->|HttpClient| bff
+
+    classDef pagina fill:#dbeafe,stroke:#1d4ed8,color:#1e3a8a
+    classDef servicio fill:#1d4ed8,stroke:#1e3a8a,color:#ffffff
+    classDef apoyo fill:#e9e6f6,stroke:#3d0f72,color:#3d0f72
+    classDef externo fill:#e5e7eb,stroke:#374151,color:#111827
+    class layout,lista,revision,saldos,detalle,filtros,resultado,aviso pagina
+    class store,canal servicio
+    class consulta,loadable,comun,ui,api apoyo
+    class bff externo
+```
+
+- **Datos en un solo sentido:** el cliente recibe la respuesta, el servicio la expone como signal de solo lectura y la página la muestra. El listado, las órdenes en revisión y los saldos no necesitan un store: la página pide los datos y `loadable` los convierte en un solo signal.
+- **Vida de los servicios:** `SessionService` es global. `PaymentStore`, `PayinDetailStore`, `CreatePayinStore` y `CatalogService` se proveen en su componente y se destruyen con él; así se cierran el canal y el polling al salir. `PaymentChannel` y `PayinChannel` son globales, pero no guardan estado: cada suscripción abre y cierra su propia conexión.
+- **Omitido para que se lea:** el catálogo, que también usa el listado para sus filtros; los mensajes de error de `core`, que usan las páginas y el formulario, y los tipos generados, que usan todas las capas.
  
 ## Suposiciones
  

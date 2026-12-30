@@ -148,6 +148,76 @@ La aplicación mide LCP, INP y CLS, y los escribe en la consola del navegador co
 ruta como patrón (`/pay/:token`) y sin el token. INP y CLS aparecen al ocultar o cerrar la pestaña: activa "Preserve
 log" para verlos.
 
+## Arquitectura
+
+**Frontend (Angular 22).** Separa la presentación, el estado de cada pantalla y el acceso a datos:
+
+| Carpeta | Responsabilidad |
+|---|---|
+| `features/` | Páginas y sus stores: login, creación, página de pago y consola |
+| `shared/` | Componentes de Storybook y funciones de montos, sin acceso a la API |
+| `core/` | Sesión, interceptores, errores y Web Vitals |
+| `data-access/` | Cliente generado desde OpenAPI y canales en tiempo real |
+
+**BFF (Java 21, Spring Boot 4.1).** Arquitectura hexagonal:
+
+| Capa | Responsabilidad |
+|---|---|
+| `domain/` | Reglas de la orden: transiciones, montos y movimientos. Sin Spring ni SQL |
+| `application/` | Casos de uso, y los puertos que necesitan |
+| `infrastructure/` | Adaptadores: REST, eventos, PostgreSQL, seguridad y simulador |
+
+**Patrones aplicados**
+
+- **Puertos y adaptadores:** los casos de uso dependen de interfaces, y PostgreSQL o los eventos se conectan desde afuera.
+- **Máquina de estados:** solo `Payin` decide las transiciones, y rechaza las que no son válidas.
+- **Un store por pantalla:** RxJS recibe y transforma los datos; la página lee signals de solo lectura.
+- **Contrato primero:** los tipos de TypeScript se generan desde `openapi.yaml`.
+- **Movimientos que no se editan:** un pago revertido agrega un reverso, y el saldo siempre se puede explicar.
+
+## Decisiones
+
+| Tema | Decisión | Motivo principal |
+|---|---|---|
+| [Tiempo real](docs/adr/0001-tiempo-real.md) | Server-Sent Events, con consultas cada 3 segundos si el canal se cae | Los datos solo van del servidor al navegador |
+| [Estado y datos](docs/adr/0002-estado-y-datos-remotos.md) | Servicios con Signals y RxJS, sin NgRx | Cada pantalla tiene su propio estado; no hace falta uno global |
+| [Detección de cambios](docs/adr/0003-deteccion-de-cambios.md) | Zoneless y OnPush | Solo se actualiza lo que cambió |
+| [Montos](docs/adr/0004-montos-y-precision.md) | Unidades mínimas: texto en la API, `bigint` y `BigInteger` | Exactitud hasta 18 decimales |
+| [Estilos](docs/adr/0005-estilos-y-sistema-de-diseno.md) | Tailwind CSS con tokens propios y Angular CDK | Un solo lugar para los colores y la accesibilidad |
+| [BFF y sesión](docs/adr/0006-bff-sesion-y-tokens.md) | Cookie `HttpOnly` y token contra CSRF | JavaScript no puede leer la sesión |
+| [Almacenamiento](docs/adr/0007-almacenamiento.md) | PostgreSQL | Sus restricciones garantizan la idempotencia |
+
+## Estados
+
+El backend decide cada estado, y la interfaz solo lo muestra. El color nunca va solo: siempre lleva ícono y texto.
+
+| Estado | Etiqueta | Color | Ícono |
+|---|---|---|---|
+| `CREATED` | Preparando | Gris | Indicador de progreso |
+| `AWAITING_PAYMENT` | Esperando pago | Lavanda | Reloj |
+| `DETECTED` | Pago detectado | Azul | Lupa |
+| `CONFIRMED` | Confirmado, por acreditar | Azul | Un check |
+| `SETTLED` | Pago completado | Verde | Doble check |
+| `EXPIRED` | Vencida | Gris | Reloj tachado |
+| `ON_HOLD` | En revisión | Ámbar | Pausa |
+| `FAILED` | Error | Rojo | Alerta |
+
+Solo `SETTLED` se presenta como pago completado, y es el único en verde. Las transiciones y los mensajes están en
+[los diagramas](docs/diagramas.md).
+
+## Casos límite
+
+| Caso | Cómo se maneja |
+|---|---|
+| Aviso repetido o en desorden | Cada orden tiene una versión. Se descarta la que sea igual o menor a la mostrada |
+| Canal en tiempo real caído | La página consulta cada 3 segundos y reintenta el canal con esperas crecientes |
+| Datos sin actualizar | Se conservan, con un aviso de que pueden estar desactualizados |
+| Reorg | La orden vuelve a esperar el pago o pasa a revisión. Si ya se había acreditado, se registra un reverso |
+| Orden vencida | Se ocultan los datos de pago. El tiempo restante usa la hora del servidor, no la del dispositivo |
+| Pago tardío o con otro monto | Pasa a revisión, con su motivo |
+| Doble envío o respuesta perdida | El reintento usa la misma `Idempotency-Key` y recibe la misma orden |
+| Demasiados decimales | Se rechaza. Nunca se redondea ni se recorta |
+
 ## Suposiciones
 
 1. **Reorg:** si la orden sigue vigente y no se ha acreditado, vuelve a esperar el pago. Si ya venció o ya se
@@ -159,18 +229,37 @@ log" para verlos.
 6. **Vigencia:** corre desde que se asigna la dirección, no desde que se crea la orden. Si no se indica, es de
    30 minutos.
 
+## Riesgos identificados
+
+| Riesgo | Qué lo reduce hoy | Qué haría en producción |
+|---|---|---|
+| El pagador usa otra red u otro activo y pierde los fondos | Aviso junto a la dirección, y la red dentro del QR | Detectar esas transferencias y definir cómo devolverlas |
+| Alguien cambia la dirección que ve el pagador, con código inyectado | Sanitización de Angular y Content-Security-Policy | Revisar las dependencias en cada cambio y vigilar las violaciones de la política |
+| Quien tenga el enlace ve el estado del pago | Token aleatorio, de solo lectura, sin datos personales y fuera de los logs | Limitar las consultas por origen |
+| Un reorg llega después de acreditar | Reverso en el ledger y paso a revisión | Más confirmaciones para montos altos |
+| La sesión y los canales viven en la memoria del BFF: no admite varias instancias | Al reconectar, la página recibe el estado actual | Sesión compartida, y un sistema de mensajes entre instancias |
+| El simulador no se comporta como una red real | Escenarios para cada caso difícil | Pruebas contra una red de prueba |
+| Sin límite de peticiones en el login, la creación ni la página de pago | — | Límite en el proxy o en el BFF |
+
 ## Alcance
 
 - Redes: Ethereum y Polygon. Stellar queda fuera.
+- El login es simulado y no pide contraseña.
 - La wallet de origen es opcional. Se guarda, pero no se compara con la que envía el pago.
 - Solo el detalle de una orden se actualiza en tiempo real. El listado, las órdenes en revisión y los saldos se
   actualizan con el botón "Actualizar" y muestran la hora del último dato.
+
+## Pendiente
+
+- Las métricas del BFF, los tableros y las alertas están diseñados, no implementados. Tampoco la integración continua.
+- `docker-compose.yml` levanta solo PostgreSQL. El BFF y el frontend se inician con `npm run dev`.
 
 ## Documentación
 
 - [Diagramas](docs/diagramas.md)
 - [Sistema de diseño](docs/design-system.md)
 - [Observabilidad: SLI, SLO, trazas y alertas](docs/observabilidad.md)
+- [Calidad, integración continua y control de los agentes](docs/calidad.md)
 - [Decisiones de arquitectura](docs/adr/)
 - [Especificaciones](docs/specs/)
 - [Bitácora del trabajo con agentes](docs/bitacora.md)
