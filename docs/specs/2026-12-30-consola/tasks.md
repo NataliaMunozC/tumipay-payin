@@ -38,7 +38,7 @@ traces to the requirements and records the decisions made while implementing it.
 - [x] **T1** — Contract, ledger and `GET /api/balances`
 - [x] **T2** — List with filters and console layout
 - [x] **T3** — Order detail, without real time
-- [ ] **T4** — Exceptions tray and balances screen
+- [x] **T4** — Exceptions tray and balances screen
 - [ ] **T5** — Real time of the detail
 - [ ] **T6** — States of the views and accessibility
 
@@ -325,7 +325,7 @@ no horizontal scroll at 320 px.
 
 ### T4 — Exceptions tray and balances screen
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Traces to:** 1.8, 5.1, 5.2, 7.1, 7.3, 7.4, 8.7 (tray and balances); design "Frontend"
 - **Depends on:** T1, T2, T3 (hold reasons)
 
@@ -352,7 +352,20 @@ no horizontal scroll at 320 px.
 
 **Decision log:**
 
-**Outcome:**
+- `PayinsTable` has a new `withReason` input, off by default, so the list does not change.
+- `isUnknownPosition` moved to `payin-query.ts`, because the list and the tray use it.
+- With the reason column, the date needs to scroll the table on a 1280 px screen.
+- Until T6, a failed first request leaves only the heading and the button, and a failed "Actualizar" keeps the
+  data without a warning.
+
+**Outcome:** Done on 2026-12-30, verified by `task-verifier` (PASS), with the texts approved by the user.
+`/exceptions` lists only the `ON_HOLD` orders, whatever the URL says, each with its reason and its link to the
+detail, with the pagination and "Actualizar" of the list. `/balances` shows the exact balance of each asset with the
+decimals of the BFF, also zero and amounts above 2^53. Both are in the navigation, move the focus to their heading
+and need a session. 196 unit and 196 integration tests in the BFF, 464 in the frontend and 21 of the scripts pass.
+The 14 faults injected in a copy were detected. In the browser, a settled order raised the USDC balance by 125.50,
+and a later reorg took it back and put the order in the tray as "Pago revertido"; an underpaid order showed "Pago
+insuficiente"; no axe violations at 1280 px and no horizontal scroll of the page at 320 px.
 
 ### T5 — Real time of the detail
 

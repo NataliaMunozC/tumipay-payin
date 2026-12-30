@@ -162,7 +162,7 @@ describe('console routes', () => {
     return { harness, router: TestBed.inject(Router) };
   }
 
-  it.each(['/payins', '/payins/new', '/payins/some-id', '/'])(
+  it.each(['/payins', '/payins/new', '/payins/some-id', '/exceptions', '/balances', '/'])(
     '[F3 7.1] %s without a session goes to /login',
     async (url) => {
       const { router } = await open(url, false);
@@ -177,10 +177,30 @@ describe('console routes', () => {
     ['/payins/new', 'Nueva orden de cobro'],
     ['/payins', 'Órdenes'],
     ['/payins/some-id', 'Detalle de la orden'],
+    ['/exceptions', 'Órdenes en revisión'],
+    ['/balances', 'Saldos'],
   ])('[F3 7.3] %s opens "%s" inside the layout', async (url, heading) => {
     await open(url, true);
 
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeTruthy();
+  });
+
+  it.each([
+    ['En revisión', '/exceptions', 'Órdenes en revisión'],
+    ['Saldos', '/balances', 'Saldos'],
+  ])('[F3 7.3] [F3 7.4] "%s" opens %s, is marked and focuses its heading', async (name, url, heading) => {
+    const { harness, router } = await open('/payins', true);
+    const link = () => within(screen.getByRole('navigation', { name: 'Consola' })).getByRole('link', { name });
+    expect(link().getAttribute('aria-current')).toBeNull();
+
+    fireEvent.click(link());
+    await vi.waitFor(() => expect(router.url).toBe(url));
+    await harness.fixture.whenStable();
+
+    expect(link().getAttribute('aria-current')).toBe('page');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: heading })),
+    );
   });
 });

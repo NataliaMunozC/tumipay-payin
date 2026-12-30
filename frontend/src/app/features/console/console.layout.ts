@@ -85,6 +85,8 @@ export class ConsoleLayout {
   protected readonly screens = [
     { path: '/payins', label: 'Órdenes' },
     { path: '/payins/new', label: 'Nueva orden' },
+    { path: '/exceptions', label: 'En revisión' },
+    { path: '/balances', label: 'Saldos' },
   ];
   /** The filters of the list do not make it another screen. */
   protected readonly samePath: IsActiveMatchOptions = {

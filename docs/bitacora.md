@@ -430,3 +430,11 @@ Una entrada corta por tarea: qué generó el agente, qué se corrigió y cómo s
   en la pantalla. El código no cambió por ellos.
 - **Se validó:** todas las suites, `task-verifier` con fallos introducidos en una copia y un recorrido en el navegador
   con una orden revertida, también a 320 px. Natalia aprobó los textos.
+
+### Consola, T4: órdenes en revisión y saldos (2026-12-30)
+
+- **Generó:** las pantallas `/exceptions` y `/balances`, sus enlaces en el menú y la columna del motivo en la tabla
+  compartida.
+- **Se corrigió:** nada en el código después de los tests.
+- **Se validó:** todas las suites, `task-verifier` con 14 fallos introducidos en una copia, todos detectados, y la
+  aplicación real: el saldo subió al acreditar y volvió a su valor con un reorg. Natalia aprobó los textos.

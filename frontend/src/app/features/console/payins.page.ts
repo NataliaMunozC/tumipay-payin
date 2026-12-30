@@ -9,6 +9,7 @@ import { PayinsService } from '../../data-access/api/services/payins.service';
 import { PayinFiltersForm } from './payin-filters';
 import {
   hasInvalidRange,
+  isUnknownPosition,
   parsePayinQuery,
   PayinFilters,
   PayinQuery,
@@ -102,8 +103,4 @@ export class PayinsPage {
       replaceUrl: true,
     });
   }
-}
-
-function isUnknownPosition({ fieldErrors }: ApiError): boolean {
-  return fieldErrors.some(({ field }) => field === 'after' || field === 'before');
 }

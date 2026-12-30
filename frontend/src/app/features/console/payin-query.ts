@@ -1,4 +1,5 @@
 import { Params, ParamMap } from '@angular/router';
+import { ApiError } from '../../core/api-error';
 import { Asset } from '../../data-access/api/models/asset';
 import { PayinStatus } from '../../data-access/api/models/payin-status';
 import { PAYIN_STATUS } from '../../data-access/api/models/payin-status-array';
@@ -83,6 +84,11 @@ export function toApiQuery({ filters, after, before }: PayinQuery): ListPayins$P
 /** Days are compared as text: their format sorts them by date. */
 export function hasInvalidRange({ from, to }: PayinFilters): boolean {
   return from !== '' && to !== '' && from > to;
+}
+
+/** Whether the BFF rejected the order that marks the page. */
+export function isUnknownPosition({ fieldErrors }: ApiError): boolean {
+  return fieldErrors.some(({ field }) => field === 'after' || field === 'before');
 }
 
 /** Every network of the catalog, once. */

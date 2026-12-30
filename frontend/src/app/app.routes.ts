@@ -32,6 +32,15 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/console/payin-detail.page').then((m) => m.PayinDetailPage),
       },
+      {
+        path: 'exceptions',
+        loadComponent: () =>
+          import('./features/console/exceptions.page').then((m) => m.ExceptionsPage),
+      },
+      {
+        path: 'balances',
+        loadComponent: () => import('./features/console/balances.page').then((m) => m.BalancesPage),
+      },
     ],
   },
 ];

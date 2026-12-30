@@ -1,10 +1,17 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { PayinPage } from '../../data-access/api/models/payin-page';
 import { AmountDisplay } from '../../shared/ui/amount-display';
 import { ConfirmationProgress } from '../../shared/ui/confirmation-progress';
 import { StatusBadge } from '../../shared/ui/status-badge';
+import { HOLD_REASON_LABELS } from '../../shared/ui/status-presentation';
 
 /** One page of orders, with the links to the pages next to it. */
 @Component({
@@ -26,6 +33,9 @@ import { StatusBadge } from '../../shared/ui/status-badge';
             <th scope="col" class="p-3 font-medium">Monto</th>
             <th scope="col" class="p-3 font-medium">Red</th>
             <th scope="col" class="p-3 font-medium">Estado</th>
+            @if (withReason()) {
+              <th scope="col" class="p-3 font-medium">Motivo</th>
+            }
             <th scope="col" class="p-3 font-medium">Confirmaciones</th>
             <th scope="col" class="p-3 font-medium">Creada</th>
           </tr>
@@ -50,6 +60,9 @@ import { StatusBadge } from '../../shared/ui/status-badge';
               <td class="p-3">
                 <app-status-badge [status]="order.status" />
               </td>
+              @if (withReason()) {
+                <td class="p-3">{{ order.reason }}</td>
+              }
               <td class="p-3">
                 <app-confirmation-progress
                   compact
@@ -97,11 +110,14 @@ import { StatusBadge } from '../../shared/ui/status-badge';
 })
 export class PayinsTable {
   readonly page = input.required<PayinPage>();
+  /** Adds the reason of the review, for the orders that are `ON_HOLD`. */
+  readonly withReason = input(false, { transform: booleanAttribute });
 
   protected readonly orders = computed(() =>
     this.page().items.map((order) => ({
       ...order,
       units: BigInt(order.amount),
+      reason: order.hold_reason ? HOLD_REASON_LABELS[order.hold_reason] : '',
     })),
   );
 }
